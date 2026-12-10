@@ -1,9 +1,17 @@
 import uuid
 from datetime import datetime
+from enum import StrEnum
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.models.request import RequestCategory, RequestPriority, RequestStatus
+
+
+class RequestSort(StrEnum):
+    CREATED_AT_DESC = "created_at_desc"
+    CREATED_AT_ASC = "created_at_asc"
+    UPDATED_AT_DESC = "updated_at_desc"
+    PRIORITY_DESC = "priority_desc"
 
 
 class RequestCreate(BaseModel):
@@ -29,6 +37,27 @@ class RequestCreate(BaseModel):
         if not cleaned:
             raise ValueError("Description cannot be blank.")
         return cleaned
+
+
+class RequestUpdate(BaseModel):
+    """Role-aware partial update payload for an existing service request."""
+
+    status: RequestStatus | None = None
+    priority: RequestPriority | None = None
+    category: RequestCategory | None = None
+    assigned_to: uuid.UUID | None = None
+
+    @model_validator(mode="after")
+    def validate_non_empty_and_non_null_fields(self) -> "RequestUpdate":
+        if not self.model_fields_set:
+            raise ValueError("At least one field must be provided.")
+        for required_if_present in ("status", "priority", "category"):
+            if (
+                required_if_present in self.model_fields_set
+                and getattr(self, required_if_present) is None
+            ):
+                raise ValueError(f"'{required_if_present}' cannot be null.")
+        return self
 
 
 class RequestResponse(BaseModel):

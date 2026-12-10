@@ -6,9 +6,10 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
 from app.db.session import get_db
+from app.models.request import RequestCategory, RequestPriority, RequestStatus
 from app.models.user import User
 from app.schemas.common import PaginatedResponse
-from app.schemas.request import RequestCreate, RequestResponse
+from app.schemas.request import RequestCreate, RequestResponse, RequestSort, RequestUpdate
 from app.services import request_service
 
 router = APIRouter(prefix="/requests", tags=["requests"])
@@ -33,6 +34,12 @@ def create_request(
 def list_requests(
     db: Annotated[Session, Depends(get_db)],
     current_user: Annotated[User, Depends(get_current_user)],
+    request_status: Annotated[RequestStatus | None, Query(alias="status")] = None,
+    priority: RequestPriority | None = None,
+    category: RequestCategory | None = None,
+    assigned_to: uuid.UUID | None = None,
+    q: str | None = Query(default=None, max_length=100),
+    sort: RequestSort = RequestSort.CREATED_AT_DESC,
     limit: int = Query(default=20, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
 ) -> PaginatedResponse[RequestResponse]:
@@ -40,6 +47,12 @@ def list_requests(
     items, total = request_service.list_requests(
         db,
         current_user=current_user,
+        status=request_status,
+        priority=priority,
+        category=category,
+        assigned_to=assigned_to,
+        q=q,
+        sort=sort,
         limit=limit,
         offset=offset,
     )
@@ -64,3 +77,20 @@ def get_request(
         current_user=current_user,
     )
     return RequestResponse.model_validate(service_request)
+
+
+@router.patch("/{request_id}", response_model=RequestResponse)
+def update_request(
+    request_id: uuid.UUID,
+    payload: RequestUpdate,
+    db: Annotated[Session, Depends(get_db)],
+    current_user: Annotated[User, Depends(get_current_user)],
+) -> RequestResponse:
+    """Update a service request (role-aware fields and status transitions)."""
+    updated = request_service.update_request(
+        db,
+        request_id=request_id,
+        payload=payload,
+        current_user=current_user,
+    )
+    return RequestResponse.model_validate(updated)

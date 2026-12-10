@@ -1,12 +1,48 @@
 import uuid
+from typing import Any
 
-from sqlalchemy import ColumnElement, func, select
+from sqlalchemy import ColumnElement, case, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.errors import AppError
-from app.models.request import RequestStatus, ServiceRequest
+from app.db.base import utc_now
+from app.models.request import (
+    RequestCategory,
+    RequestPriority,
+    RequestStatus,
+    ServiceRequest,
+)
 from app.models.user import User, UserRole
-from app.schemas.request import RequestCreate
+from app.schemas.request import RequestCreate, RequestSort, RequestUpdate
+
+# Allowed status state machine transitions per specification.
+ALLOWED_STATUS_TRANSITIONS: dict[RequestStatus, set[RequestStatus]] = {
+    RequestStatus.OPEN: {RequestStatus.IN_PROGRESS},
+    RequestStatus.IN_PROGRESS: {RequestStatus.RESOLVED},
+    RequestStatus.RESOLVED: {RequestStatus.CLOSED, RequestStatus.IN_PROGRESS},
+    RequestStatus.CLOSED: set(),
+}
+
+
+def _escape_like(value: str) -> str:
+    """Escape SQL LIKE wildcards so user search terms match literally."""
+    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+def _order_by_clauses(sort: RequestSort) -> tuple[Any, ...]:
+    if sort == RequestSort.CREATED_AT_ASC:
+        return (ServiceRequest.created_at.asc(), ServiceRequest.id.asc())
+    if sort == RequestSort.UPDATED_AT_DESC:
+        return (ServiceRequest.updated_at.desc(), ServiceRequest.id.asc())
+    if sort == RequestSort.PRIORITY_DESC:
+        priority_rank = case(
+            (ServiceRequest.priority == RequestPriority.URGENT.value, 4),
+            (ServiceRequest.priority == RequestPriority.HIGH.value, 3),
+            (ServiceRequest.priority == RequestPriority.MEDIUM.value, 2),
+            else_=1,
+        )
+        return (priority_rank.desc(), ServiceRequest.created_at.desc(), ServiceRequest.id.asc())
+    return (ServiceRequest.created_at.desc(), ServiceRequest.id.asc())
 
 
 def create_request(
@@ -34,20 +70,42 @@ def list_requests(
     db: Session,
     *,
     current_user: User,
+    status: RequestStatus | None = None,
+    priority: RequestPriority | None = None,
+    category: RequestCategory | None = None,
+    assigned_to: uuid.UUID | None = None,
+    q: str | None = None,
+    sort: RequestSort = RequestSort.CREATED_AT_DESC,
     limit: int = 20,
     offset: int = 0,
 ) -> tuple[list[ServiceRequest], int]:
-    """List requests visible to the caller (own requests for users, all for admins)."""
+    """List requests visible to the caller with optional filters, search, and sorting."""
     filters: list[ColumnElement[bool]] = []
     if current_user.role != UserRole.ADMIN.value:
         filters.append(ServiceRequest.created_by == current_user.id)
+    if status is not None:
+        filters.append(ServiceRequest.status == status.value)
+    if priority is not None:
+        filters.append(ServiceRequest.priority == priority.value)
+    if category is not None:
+        filters.append(ServiceRequest.category == category.value)
+    if assigned_to is not None:
+        filters.append(ServiceRequest.assigned_to == assigned_to)
+    if q is not None and q.strip():
+        pattern = f"%{_escape_like(q.strip())}%"
+        filters.append(
+            or_(
+                ServiceRequest.title.ilike(pattern, escape="\\"),
+                ServiceRequest.description.ilike(pattern, escape="\\"),
+            )
+        )
 
     total = db.scalar(select(func.count()).select_from(ServiceRequest).where(*filters)) or 0
     items = list(
         db.scalars(
             select(ServiceRequest)
             .where(*filters)
-            .order_by(ServiceRequest.created_at.desc(), ServiceRequest.id.asc())
+            .order_by(*_order_by_clauses(sort))
             .limit(limit)
             .offset(offset)
         )
@@ -77,4 +135,87 @@ def get_request_for_user(
             message="You do not have permission to access this request.",
         )
 
+    return service_request
+
+
+def _validate_status_transition(
+    current_status: RequestStatus,
+    target_status: RequestStatus,
+) -> None:
+    if target_status == current_status:
+        return
+    if target_status not in ALLOWED_STATUS_TRANSITIONS[current_status]:
+        raise AppError(
+            status_code=409,
+            code="INVALID_STATUS_TRANSITION",
+            message=(
+                f"Cannot transition request from '{current_status.value}' "
+                f"to '{target_status.value}'."
+            ),
+        )
+
+
+def update_request(
+    db: Session,
+    *,
+    request_id: uuid.UUID,
+    payload: RequestUpdate,
+    current_user: User,
+) -> ServiceRequest:
+    """Apply role-aware updates and status transitions to a service request."""
+    service_request = get_request_for_user(
+        db,
+        request_id=request_id,
+        current_user=current_user,
+    )
+
+    is_admin = current_user.role == UserRole.ADMIN.value
+    fields_set = payload.model_fields_set
+
+    if not is_admin and (fields_set != {"status"} or payload.status != RequestStatus.CLOSED):
+        # Normal users may only close their own request; all other fields require admin role.
+        raise AppError(
+            status_code=403,
+            code="FORBIDDEN",
+            message="Users can only close their own requests.",
+        )
+
+    if "assigned_to" in fields_set:
+        if payload.assigned_to is not None:
+            assignee = db.get(User, payload.assigned_to)
+            if assignee is None:
+                raise AppError(
+                    status_code=404,
+                    code="USER_NOT_FOUND",
+                    message="Assignee user not found.",
+                )
+            if assignee.role != UserRole.ADMIN.value or not assignee.is_active:
+                raise AppError(
+                    status_code=422,
+                    code="INVALID_ASSIGNEE",
+                    message="Requests can only be assigned to an active admin.",
+                )
+        service_request.assigned_to = payload.assigned_to
+
+    if payload.priority is not None:
+        service_request.priority = payload.priority.value
+
+    if payload.category is not None:
+        service_request.category = payload.category.value
+
+    if payload.status is not None:
+        current_status = RequestStatus(service_request.status)
+        _validate_status_transition(current_status, payload.status)
+        if payload.status != current_status:
+            service_request.status = payload.status.value
+            if payload.status == RequestStatus.RESOLVED:
+                service_request.resolved_at = utc_now()
+            elif (
+                current_status == RequestStatus.RESOLVED
+                and payload.status == RequestStatus.IN_PROGRESS
+            ):
+                service_request.resolved_at = None
+
+    db.commit()
+    db.refresh(service_request)
     return service_request

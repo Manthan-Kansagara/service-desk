@@ -54,6 +54,18 @@ class ServiceRequest(TimestampUUIDMixin, Base):
             name="ck_requests_status",
         ),
         Index("ix_requests_created_at", "created_at"),
+        Index(
+            "ix_requests_title_trgm",
+            "title",
+            postgresql_using="gin",
+            postgresql_ops={"title": "gin_trgm_ops"},
+        ),
+        Index(
+            "ix_requests_description_trgm",
+            "description",
+            postgresql_using="gin",
+            postgresql_ops={"description": "gin_trgm_ops"},
+        ),
     )
 
     title: Mapped[str] = mapped_column(String(120), nullable=False)

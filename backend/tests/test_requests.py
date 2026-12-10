@@ -179,3 +179,312 @@ def test_create_request_validation_errors_return_422(
     )
     assert bad_category.status_code == 422
     assert bad_category.json()["error"]["code"] == "VALIDATION_ERROR"
+
+
+def _create_sample_request(
+    client: TestClient,
+    headers: dict[str, str],
+    *,
+    title: str = "Sample ticket",
+    description: str = "Sample description",
+    category: str = "software",
+    priority: str = "medium",
+) -> dict[str, object]:
+    resp = client.post(
+        "/api/v1/requests",
+        headers=headers,
+        json={
+            "title": title,
+            "description": description,
+            "category": category,
+            "priority": priority,
+        },
+    )
+    assert resp.status_code == 201
+    return dict(resp.json())
+
+
+def test_admin_status_transitions_and_resolved_at_lifecycle(
+    client: TestClient,
+    user_auth_headers: dict[str, str],
+    admin_auth_headers: dict[str, str],
+) -> None:
+    ticket = _create_sample_request(client, user_auth_headers)
+    req_id = ticket["id"]
+
+    # Invalid jump: open -> resolved must fail with 409.
+    jump_resp = client.patch(
+        f"/api/v1/requests/{req_id}",
+        headers=admin_auth_headers,
+        json={"status": "resolved"},
+    )
+    assert jump_resp.status_code == 409
+    assert jump_resp.json()["error"]["code"] == "INVALID_STATUS_TRANSITION"
+
+    # open -> in_progress
+    in_progress = client.patch(
+        f"/api/v1/requests/{req_id}",
+        headers=admin_auth_headers,
+        json={"status": "in_progress"},
+    )
+    assert in_progress.status_code == 200
+    assert in_progress.json()["status"] == "in_progress"
+    assert in_progress.json()["resolved_at"] is None
+
+    # in_progress -> resolved sets resolved_at
+    resolved = client.patch(
+        f"/api/v1/requests/{req_id}",
+        headers=admin_auth_headers,
+        json={"status": "resolved"},
+    )
+    assert resolved.status_code == 200
+    assert resolved.json()["status"] == "resolved"
+    assert resolved.json()["resolved_at"] is not None
+
+    # resolved -> in_progress (reopen) clears resolved_at
+    reopened = client.patch(
+        f"/api/v1/requests/{req_id}",
+        headers=admin_auth_headers,
+        json={"status": "in_progress"},
+    )
+    assert reopened.status_code == 200
+    assert reopened.json()["status"] == "in_progress"
+    assert reopened.json()["resolved_at"] is None
+
+    # in_progress -> resolved -> closed
+    assert (
+        client.patch(
+            f"/api/v1/requests/{req_id}",
+            headers=admin_auth_headers,
+            json={"status": "resolved"},
+        ).status_code
+        == 200
+    )
+    closed = client.patch(
+        f"/api/v1/requests/{req_id}",
+        headers=admin_auth_headers,
+        json={"status": "closed"},
+    )
+    assert closed.status_code == 200
+    assert closed.json()["status"] == "closed"
+
+    # closed -> in_progress is forbidden by state machine
+    reopen_closed = client.patch(
+        f"/api/v1/requests/{req_id}",
+        headers=admin_auth_headers,
+        json={"status": "in_progress"},
+    )
+    assert reopen_closed.status_code == 409
+    assert reopen_closed.json()["error"]["code"] == "INVALID_STATUS_TRANSITION"
+
+
+def test_admin_can_assign_unassign_and_update_priority_category(
+    client: TestClient,
+    admin_user: User,
+    regular_user: User,
+    user_auth_headers: dict[str, str],
+    admin_auth_headers: dict[str, str],
+) -> None:
+    ticket = _create_sample_request(client, user_auth_headers)
+    req_id = ticket["id"]
+
+    # Assign to active admin + update priority and category
+    assigned = client.patch(
+        f"/api/v1/requests/{req_id}",
+        headers=admin_auth_headers,
+        json={
+            "assigned_to": str(admin_user.id),
+            "priority": "urgent",
+            "category": "network",
+        },
+    )
+    assert assigned.status_code == 200
+    assert assigned.json()["assigned_to"] == str(admin_user.id)
+    assert assigned.json()["priority"] == "urgent"
+    assert assigned.json()["category"] == "network"
+
+    # Unassign explicitly via null
+    unassigned = client.patch(
+        f"/api/v1/requests/{req_id}",
+        headers=admin_auth_headers,
+        json={"assigned_to": None},
+    )
+    assert unassigned.status_code == 200
+    assert unassigned.json()["assigned_to"] is None
+
+    # Cannot assign to a normal (non-admin) user
+    bad_assignee = client.patch(
+        f"/api/v1/requests/{req_id}",
+        headers=admin_auth_headers,
+        json={"assigned_to": str(regular_user.id)},
+    )
+    assert bad_assignee.status_code == 422
+    assert bad_assignee.json()["error"]["code"] == "INVALID_ASSIGNEE"
+
+    # Unknown assignee UUID -> 404
+    missing_assignee = client.patch(
+        f"/api/v1/requests/{req_id}",
+        headers=admin_auth_headers,
+        json={"assigned_to": str(uuid.uuid4())},
+    )
+    assert missing_assignee.status_code == 404
+    assert missing_assignee.json()["error"]["code"] == "USER_NOT_FOUND"
+
+
+def test_role_aware_patch_permissions_for_users(
+    client: TestClient,
+    user_auth_headers: dict[str, str],
+    second_user_auth_headers: dict[str, str],
+    admin_auth_headers: dict[str, str],
+) -> None:
+    ticket = _create_sample_request(client, user_auth_headers)
+    req_id = ticket["id"]
+
+    # Unauthenticated PATCH -> 401
+    assert client.patch(f"/api/v1/requests/{req_id}", json={"status": "closed"}).status_code == 401
+
+    # Owner cannot change priority or status to in_progress
+    assert (
+        client.patch(
+            f"/api/v1/requests/{req_id}",
+            headers=user_auth_headers,
+            json={"priority": "urgent"},
+        ).status_code
+        == 403
+    )
+    assert (
+        client.patch(
+            f"/api/v1/requests/{req_id}",
+            headers=user_auth_headers,
+            json={"status": "in_progress"},
+        ).status_code
+        == 403
+    )
+
+    # Owner cannot close while still open (409 transition rule)
+    close_open = client.patch(
+        f"/api/v1/requests/{req_id}",
+        headers=user_auth_headers,
+        json={"status": "closed"},
+    )
+    assert close_open.status_code == 409
+    assert close_open.json()["error"]["code"] == "INVALID_STATUS_TRANSITION"
+
+    # Move ticket to resolved as admin
+    client.patch(
+        f"/api/v1/requests/{req_id}",
+        headers=admin_auth_headers,
+        json={"status": "in_progress"},
+    )
+    client.patch(
+        f"/api/v1/requests/{req_id}",
+        headers=admin_auth_headers,
+        json={"status": "resolved"},
+    )
+
+    # Another normal user cannot close someone else's resolved ticket
+    other_close = client.patch(
+        f"/api/v1/requests/{req_id}",
+        headers=second_user_auth_headers,
+        json={"status": "closed"},
+    )
+    assert other_close.status_code == 403
+
+    # Owner CAN close their own resolved ticket
+    owner_close = client.patch(
+        f"/api/v1/requests/{req_id}",
+        headers=user_auth_headers,
+        json={"status": "closed"},
+    )
+    assert owner_close.status_code == 200
+    assert owner_close.json()["status"] == "closed"
+
+
+def test_patch_validation_and_not_found(
+    client: TestClient,
+    user_auth_headers: dict[str, str],
+    admin_auth_headers: dict[str, str],
+) -> None:
+    ticket = _create_sample_request(client, user_auth_headers)
+
+    assert (
+        client.patch(
+            f"/api/v1/requests/{uuid.uuid4()}",
+            headers=admin_auth_headers,
+            json={"priority": "low"},
+        ).status_code
+        == 404
+    )
+    assert (
+        client.patch(
+            f"/api/v1/requests/{ticket['id']}",
+            headers=admin_auth_headers,
+            json={},
+        ).status_code
+        == 422
+    )
+    assert (
+        client.patch(
+            f"/api/v1/requests/{ticket['id']}",
+            headers=admin_auth_headers,
+            json={"status": None},
+        ).status_code
+        == 422
+    )
+
+
+def test_list_requests_filters_search_and_sort(
+    client: TestClient,
+    admin_user: User,
+    user_auth_headers: dict[str, str],
+    second_user_auth_headers: dict[str, str],
+    admin_auth_headers: dict[str, str],
+) -> None:
+    t1 = _create_sample_request(
+        client,
+        user_auth_headers,
+        title="VPN drops on home Wi-Fi",
+        description="Cisco AnyConnect disconnects randomly.",
+        category="network",
+        priority="low",
+    )
+    t2 = _create_sample_request(
+        client,
+        second_user_auth_headers,
+        title="Laptop keyboard stuck",
+        description="Spacebar is unresponsive during meetings.",
+        category="hardware",
+        priority="urgent",
+    )
+    client.patch(
+        f"/api/v1/requests/{t2['id']}",
+        headers=admin_auth_headers,
+        json={"status": "in_progress", "assigned_to": str(admin_user.id)},
+    )
+
+    # Filter by status + assigned_to
+    by_status = client.get(
+        f"/api/v1/requests?status=in_progress&assigned_to={admin_user.id}",
+        headers=admin_auth_headers,
+    )
+    assert by_status.status_code == 200
+    assert by_status.json()["total"] == 1
+    assert by_status.json()["items"][0]["id"] == t2["id"]
+
+    # Search q matching description case-insensitively
+    by_search = client.get(
+        "/api/v1/requests?q=anyconnect",
+        headers=admin_auth_headers,
+    )
+    assert by_search.status_code == 200
+    assert by_search.json()["total"] == 1
+    assert by_search.json()["items"][0]["id"] == t1["id"]
+
+    # Sort by priority_desc puts urgent (t2) before low (t1)
+    by_priority = client.get(
+        "/api/v1/requests?sort=priority_desc",
+        headers=admin_auth_headers,
+    )
+    assert by_priority.status_code == 200
+    items = by_priority.json()["items"]
+    assert [item["id"] for item in items] == [t2["id"], t1["id"]]
