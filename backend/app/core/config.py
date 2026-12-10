@@ -29,6 +29,9 @@ class Settings(BaseSettings):
     llm_timeout_seconds: float = 10.0
     ai_suggest_max_requests: int = 10
     ai_suggest_window_seconds: int = 60
+    auth_rate_limit_max_requests: int = 10
+    auth_rate_limit_window_seconds: int = 60
+    max_request_body_bytes: int = 65536
     cors_origins: str = "http://localhost:5173"
 
     @property
@@ -50,6 +53,11 @@ def validate_startup_settings(settings: Settings) -> None:
             raise RuntimeError("DATABASE_URL cannot use the local dev default in production.")
         if "dev-only-insecure-secret" in settings.jwt_secret or len(settings.jwt_secret) < 32:
             raise RuntimeError("JWT_SECRET must be a strong 32+ character secret in production.")
+        origins = settings.cors_origins_list
+        if not origins or "*" in origins:
+            raise RuntimeError(
+                "CORS_ORIGINS must specify explicit origins (not '*') in production."
+            )
 
 
 @lru_cache

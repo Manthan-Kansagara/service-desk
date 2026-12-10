@@ -1,10 +1,11 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Request, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
 from app.core.config import Settings, get_settings
+from app.core.rate_limit import SlidingWindowRateLimiter
 from app.db.session import get_db
 from app.models.user import User
 from app.schemas.auth import LoginRequest, RegisterRequest, TokenResponse
@@ -13,8 +14,33 @@ from app.services import auth_service
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
+_initial_settings = get_settings()
+auth_rate_limiter = SlidingWindowRateLimiter(
+    max_requests=_initial_settings.auth_rate_limit_max_requests,
+    window_seconds=_initial_settings.auth_rate_limit_window_seconds,
+)
 
-@router.post("/register", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
+
+def _client_ip(request: Request) -> str:
+    forwarded = request.headers.get("X-Forwarded-For", "").strip()
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    if request.client and request.client.host:
+        return request.client.host
+    return "unknown"
+
+
+def enforce_auth_rate_limit(request: Request) -> None:
+    """Rate-limit login and registration attempts per client IP."""
+    auth_rate_limiter.check(f"auth:{request.url.path}:{_client_ip(request)}")
+
+
+@router.post(
+    "/register",
+    response_model=UserResponse,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(enforce_auth_rate_limit)],
+)
 def register(
     payload: RegisterRequest,
     db: Annotated[Session, Depends(get_db)],
@@ -24,7 +50,11 @@ def register(
     return UserResponse.model_validate(user)
 
 
-@router.post("/login", response_model=TokenResponse)
+@router.post(
+    "/login",
+    response_model=TokenResponse,
+    dependencies=[Depends(enforce_auth_rate_limit)],
+)
 def login(
     payload: LoginRequest,
     db: Annotated[Session, Depends(get_db)],
