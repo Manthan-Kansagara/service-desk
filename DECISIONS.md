@@ -76,7 +76,13 @@
 - **Tradeoff:** Keeping suggestions as an explicit editable step before submit adds one optional user click, which keeps humans in control of ticket accuracy.
 
 ## 13. In-Process Sliding-Window Rate Limiter (Phase 1)
-- **Decision:** Implement a thread-safe in-process sliding-window limiter (`app/core/rate_limit.py`) per authenticated user on `/api/v1/ai/suggest`.
-- **Why:** Protects LLM quota from abuse with zero extra infrastructure or dependencies during Phase 1, while keeping the `check(key)` boundary ready to swap for Redis in Phase 2.
+- **Decision:** Implement a thread-safe in-process sliding-window limiter (`app/core/rate_limit.py`) per authenticated user on `/api/v1/ai/suggest` and per client IP on `/api/v1/auth/login` and `/api/v1/auth/register`.
+- **Why:** Protects LLM quota and prevents login brute-forcing with zero extra infrastructure or dependencies during Phase 1, while keeping the `check(key)` boundary ready to swap for Redis in Phase 2.
 - **Alternatives considered:** Redis-backed rate limiting immediately or `slowapi`.
 - **Tradeoff:** Counters live in each worker process's memory rather than being shared across multiple backend instances until Redis is added in Phase 2.
+
+## 14. Security Headers, Explicit CORS & Request Body Size Limit
+- **Decision:** Add middleware for `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, and `Strict-Transport-Security` (in production), restrict CORS origins/methods/headers explicitly (rejecting `*` in production), and cap request bodies at `64 KB` (`413 CONTENT_TOO_LARGE`).
+- **Why:** Prevents clickjacking, MIME sniffing, overly broad cross-origin access, and oversized-payload memory exhaustion at the API edge.
+- **Alternatives considered:** Relying solely on reverse-proxy/hosting defaults.
+- **Tradeoff:** Enforcing security headers and payload caps inside FastAPI ensures consistent protection across local dev, Docker, and any cloud host.
