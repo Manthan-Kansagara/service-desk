@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.core.errors import AppError
 from app.db.base import utc_now
+from app.models.activity import ActivityAction, ActivityLog
 from app.models.request import (
     RequestCategory,
     RequestPriority,
@@ -61,6 +62,20 @@ def create_request(
         created_by=current_user.id,
     )
     db.add(service_request)
+    db.flush()
+    db.add(
+        ActivityLog(
+            request_id=service_request.id,
+            actor_id=current_user.id,
+            action=ActivityAction.CREATED.value,
+            details={
+                "title": service_request.title,
+                "category": service_request.category,
+                "priority": service_request.priority,
+                "status": service_request.status,
+            },
+        )
+    )
     db.commit()
     db.refresh(service_request)
     return service_request
@@ -195,13 +210,44 @@ def update_request(
                     code="INVALID_ASSIGNEE",
                     message="Requests can only be assigned to an active admin.",
                 )
-        service_request.assigned_to = payload.assigned_to
+        old_assigned = service_request.assigned_to
+        if payload.assigned_to != old_assigned:
+            service_request.assigned_to = payload.assigned_to
+            db.add(
+                ActivityLog(
+                    request_id=service_request.id,
+                    actor_id=current_user.id,
+                    action=ActivityAction.ASSIGNED.value,
+                    details={
+                        "old": str(old_assigned) if old_assigned else None,
+                        "new": str(payload.assigned_to) if payload.assigned_to else None,
+                    },
+                )
+            )
 
-    if payload.priority is not None:
+    if payload.priority is not None and payload.priority.value != service_request.priority:
+        old_priority = service_request.priority
         service_request.priority = payload.priority.value
+        db.add(
+            ActivityLog(
+                request_id=service_request.id,
+                actor_id=current_user.id,
+                action=ActivityAction.PRIORITY_CHANGED.value,
+                details={"old": old_priority, "new": payload.priority.value},
+            )
+        )
 
-    if payload.category is not None:
+    if payload.category is not None and payload.category.value != service_request.category:
+        old_category = service_request.category
         service_request.category = payload.category.value
+        db.add(
+            ActivityLog(
+                request_id=service_request.id,
+                actor_id=current_user.id,
+                action=ActivityAction.CATEGORY_CHANGED.value,
+                details={"old": old_category, "new": payload.category.value},
+            )
+        )
 
     if payload.status is not None:
         current_status = RequestStatus(service_request.status)
@@ -215,6 +261,14 @@ def update_request(
                 and payload.status == RequestStatus.IN_PROGRESS
             ):
                 service_request.resolved_at = None
+            db.add(
+                ActivityLog(
+                    request_id=service_request.id,
+                    actor_id=current_user.id,
+                    action=ActivityAction.STATUS_CHANGED.value,
+                    details={"old": current_status.value, "new": payload.status.value},
+                )
+            )
 
     db.commit()
     db.refresh(service_request)
