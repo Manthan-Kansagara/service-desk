@@ -6,9 +6,12 @@ import { ProtectedRoute } from "./components/ProtectedRoute";
 import { ToastProvider } from "./components/ToastProvider";
 import { AuthProvider } from "./hooks/useAuth";
 import { LoginPage } from "./pages/LoginPage";
+import { NewRequestPage } from "./pages/NewRequestPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { PlaceholderPage } from "./pages/PlaceholderPage";
 import { RegisterPage } from "./pages/RegisterPage";
+import { RequestDetailPage } from "./pages/RequestDetailPage";
+import { RequestsListPage } from "./pages/RequestsListPage";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -30,10 +33,7 @@ export function AppRoutes() {
         element={
           <ProtectedRoute>
             <Layout>
-              <PlaceholderPage
-                title="My Requests"
-                description="Request list and filtering will be connected in Slice 9."
-              />
+              <RequestsListPage />
             </Layout>
           </ProtectedRoute>
         }
@@ -43,10 +43,17 @@ export function AppRoutes() {
         element={
           <ProtectedRoute>
             <Layout>
-              <PlaceholderPage
-                title="New Request"
-                description="Create request form will be connected in Slice 9."
-              />
+              <NewRequestPage />
+            </Layout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/requests/:requestId"
+        element={
+          <ProtectedRoute>
+            <Layout>
+              <RequestDetailPage />
             </Layout>
           </ProtectedRoute>
         }

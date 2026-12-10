@@ -1,0 +1,243 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
+import { describe, expect, it, vi } from "vitest";
+
+import { AppRoutes } from "../App";
+import type { ServiceRequest } from "../api/types";
+import { ToastProvider } from "../components/ToastProvider";
+import { AuthProvider } from "../hooks/useAuth";
+
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+const SAMPLE_USER = {
+  id: "user-1",
+  email: "priya@example.com",
+  full_name: "Priya Sharma",
+  role: "user" as const,
+  is_active: true,
+  created_at: "2026-12-11T00:00:00Z",
+  updated_at: "2026-12-11T00:00:00Z",
+};
+
+const SAMPLE_REQUEST = {
+  id: "req-1",
+  title: "Laptop battery drains fast",
+  description: "Drops from 100% to 15% in 30 minutes.",
+  category: "hardware" as const,
+  priority: "high" as const,
+  status: "resolved" as const,
+  created_by: "user-1",
+  assigned_to: "admin-1",
+  resolved_at: "2026-12-11T02:00:00Z",
+  created_at: "2026-12-11T00:00:00Z",
+  updated_at: "2026-12-11T02:00:00Z",
+};
+
+async function loginAndNavigate(initialPath = "/login") {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+
+  render(
+    <QueryClientProvider client={queryClient}>
+      <ToastProvider>
+        <AuthProvider>
+          <MemoryRouter initialEntries={[initialPath]}>
+            <AppRoutes />
+          </MemoryRouter>
+        </AuthProvider>
+      </ToastProvider>
+    </QueryClientProvider>,
+  );
+
+  const user = userEvent.setup();
+  await user.type(screen.getByLabelText(/email/i), "priya@example.com");
+  await user.type(screen.getByLabelText(/password/i), "UserDemoPassword123!");
+  await user.click(screen.getByRole("button", { name: /sign in/i }));
+  return user;
+}
+
+describe("Frontend request workflows", () => {
+  it("renders request list and supports empty and error states", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = String(input);
+      if (url.endsWith("/auth/login")) {
+        return Promise.resolve(jsonResponse({ access_token: "jwt", token_type: "bearer" }));
+      }
+      if (url.endsWith("/auth/me")) {
+        return Promise.resolve(jsonResponse(SAMPLE_USER));
+      }
+      if (url.includes("/api/v1/requests")) {
+        return Promise.resolve(
+          jsonResponse({ items: [SAMPLE_REQUEST], total: 1, limit: 10, offset: 0 }),
+        );
+      }
+      return Promise.resolve(jsonResponse({}, 404));
+    });
+
+    await loginAndNavigate("/requests");
+
+    expect(await screen.findByText("Laptop battery drains fast")).toBeInTheDocument();
+    expect(screen.getByText("Showing 1–1 of 1")).toBeInTheDocument();
+  });
+
+  it("shows empty state when no requests exist and error state on API failure", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = String(input);
+      if (url.endsWith("/auth/login")) {
+        return Promise.resolve(jsonResponse({ access_token: "jwt", token_type: "bearer" }));
+      }
+      if (url.endsWith("/auth/me")) {
+        return Promise.resolve(jsonResponse(SAMPLE_USER));
+      }
+      if (url.includes("status=closed")) {
+        return Promise.resolve(
+          jsonResponse(
+            { error: { code: "SERVER_ERROR", message: "Backend unavailable", details: null } },
+            503,
+          ),
+        );
+      }
+      if (url.includes("/api/v1/requests")) {
+        return Promise.resolve(jsonResponse({ items: [], total: 0, limit: 10, offset: 0 }));
+      }
+      return Promise.resolve(jsonResponse({}, 404));
+    });
+
+    const user = await loginAndNavigate("/requests");
+    expect(await screen.findByText("No requests found")).toBeInTheDocument();
+
+    await user.selectOptions(screen.getByLabelText(/status/i), "closed");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Backend unavailable");
+  });
+
+  it("validates New Request form and creates a request", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
+      const url = String(input);
+      const method = init?.method ?? "GET";
+      if (url.endsWith("/auth/login")) {
+        return Promise.resolve(jsonResponse({ access_token: "jwt", token_type: "bearer" }));
+      }
+      if (url.endsWith("/auth/me")) {
+        return Promise.resolve(jsonResponse(SAMPLE_USER));
+      }
+      if (url.endsWith("/api/v1/requests") && method === "POST") {
+        return Promise.resolve(jsonResponse(SAMPLE_REQUEST, 201));
+      }
+      if (url.endsWith(`/api/v1/requests/${SAMPLE_REQUEST.id}`)) {
+        return Promise.resolve(jsonResponse(SAMPLE_REQUEST));
+      }
+      if (url.includes("/comments") || url.includes("/activity")) {
+        return Promise.resolve(jsonResponse({ items: [], total: 0, limit: 100, offset: 0 }));
+      }
+      return Promise.resolve(jsonResponse({ items: [], total: 0, limit: 10, offset: 0 }));
+    });
+
+    const user = await loginAndNavigate("/requests/new");
+    await screen.findByRole("heading", { name: "New Request" });
+
+    await user.type(screen.getByLabelText(/title/i), "Hi");
+    await user.click(screen.getByRole("button", { name: /submit request/i }));
+    expect(screen.getByRole("alert")).toHaveTextContent(/between 3 and 120 characters/i);
+
+    await user.clear(screen.getByLabelText(/title/i));
+    await user.type(screen.getByLabelText(/title/i), "Laptop battery drains fast");
+    await user.type(screen.getByLabelText(/description/i), "Drains quickly.");
+    await user.click(screen.getByRole("button", { name: /submit request/i }));
+
+    expect(
+      await screen.findByRole("heading", { name: "Laptop battery drains fast" }),
+    ).toBeVisible();
+  });
+
+  it("displays comments, activity, posts a comment, and closes a resolved request", async () => {
+    let currentRequest: ServiceRequest = { ...SAMPLE_REQUEST };
+    const comments = [
+      {
+        id: "c-1",
+        request_id: SAMPLE_REQUEST.id,
+        author_id: "admin-1",
+        author_name: "Alex Admin",
+        author_role: "admin",
+        body: "Battery replacement approved.",
+        created_at: "2026-12-11T01:00:00Z",
+        updated_at: "2026-12-11T01:00:00Z",
+      },
+    ];
+    const activities = [
+      {
+        id: "a-1",
+        request_id: SAMPLE_REQUEST.id,
+        actor_id: "user-1",
+        actor_name: "Priya Sharma",
+        action: "created",
+        details: {},
+        created_at: "2026-12-11T00:00:00Z",
+      },
+    ];
+
+    vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
+      const url = String(input);
+      const method = init?.method ?? "GET";
+      if (url.endsWith("/auth/login")) {
+        return Promise.resolve(jsonResponse({ access_token: "jwt", token_type: "bearer" }));
+      }
+      if (url.endsWith("/auth/me")) {
+        return Promise.resolve(jsonResponse(SAMPLE_USER));
+      }
+      if (url.endsWith(`/api/v1/requests/${SAMPLE_REQUEST.id}/comments`) && method === "POST") {
+        const added = {
+          id: "c-2",
+          request_id: SAMPLE_REQUEST.id,
+          author_id: "user-1",
+          author_name: "Priya Sharma",
+          author_role: "user",
+          body: "Thanks, picked it up!",
+          created_at: "2026-12-11T02:30:00Z",
+          updated_at: "2026-12-11T02:30:00Z",
+        };
+        comments.push(added);
+        return Promise.resolve(jsonResponse(added, 201));
+      }
+      if (url.includes(`/api/v1/requests/${SAMPLE_REQUEST.id}/comments`)) {
+        return Promise.resolve(
+          jsonResponse({ items: comments, total: comments.length, limit: 100, offset: 0 }),
+        );
+      }
+      if (url.includes(`/api/v1/requests/${SAMPLE_REQUEST.id}/activity`)) {
+        return Promise.resolve(
+          jsonResponse({ items: activities, total: activities.length, limit: 100, offset: 0 }),
+        );
+      }
+      if (url.endsWith(`/api/v1/requests/${SAMPLE_REQUEST.id}`) && method === "PATCH") {
+        currentRequest = { ...currentRequest, status: "closed" };
+        return Promise.resolve(jsonResponse(currentRequest));
+      }
+      if (url.endsWith(`/api/v1/requests/${SAMPLE_REQUEST.id}`)) {
+        return Promise.resolve(jsonResponse(currentRequest));
+      }
+      return Promise.resolve(jsonResponse({}, 404));
+    });
+
+    const user = await loginAndNavigate(`/requests/${SAMPLE_REQUEST.id}`);
+
+    expect(await screen.findByText("Battery replacement approved.")).toBeInTheDocument();
+    expect(screen.getByText(/created this request/i)).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText(/add a comment/i), "Thanks, picked it up!");
+    await user.click(screen.getByRole("button", { name: /post comment/i }));
+    expect(await screen.findByText("Thanks, picked it up!")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /close request/i }));
+    await waitFor(() => {
+      expect(screen.queryByRole("button", { name: /close request/i })).not.toBeInTheDocument();
+    });
+  });
+});
