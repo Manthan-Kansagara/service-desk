@@ -17,19 +17,19 @@ class DemoUserSpec:
 
 DEMO_USERS: tuple[DemoUserSpec, ...] = (
     DemoUserSpec(
-        email="admin@servicedesk.local",
+        email="admin@example.com",
         full_name="Alex Admin",
         password="AdminDemoPassword123!",
         role=UserRole.ADMIN,
     ),
     DemoUserSpec(
-        email="priya@servicedesk.local",
+        email="priya@example.com",
         full_name="Priya Sharma",
         password="UserDemoPassword123!",
         role=UserRole.USER,
     ),
     DemoUserSpec(
-        email="sam@servicedesk.local",
+        email="sam@example.com",
         full_name="Sam Rivera",
         password="UserDemoPassword123!",
         role=UserRole.USER,
