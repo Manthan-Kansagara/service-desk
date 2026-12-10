@@ -50,3 +50,15 @@
 - **Why:** Service desk requests need an intact audit trail (comments, activity log, dashboard metrics). Hard-deleting rows breaks historical reporting and hides past actions.
 - **Alternatives considered:** Admin-only hard delete or adding a soft-delete `deleted_at` column.
 - **Tradeoff:** Admins cannot permanently remove test tickets via the API; closing a ticket keeps history clean without extra soft-delete query filters everywhere.
+
+## 9. `pg_trgm` GIN Indexes for Substring Search (`?q=`)
+- **Decision:** Enable PostgreSQL's `pg_trgm` extension and add GIN trigram indexes (`gin_trgm_ops`) on `requests.title` and `requests.description`.
+- **Why:** Regular B-tree indexes cannot accelerate substring searches like `ILIKE '%vpn%'`. Trigram GIN indexes break text into 3-character chunks so PostgreSQL can index substring queries fast.
+- **Alternatives considered:** PostgreSQL full-text search (`tsvector` + `GIN`), or unindexed `ILIKE` scans.
+- **Tradeoff:** Full-text search handles word stemming better (e.g. `running` -> `run`), whereas `pg_trgm` handles partial tokens, error codes, and typos (`vpn`, `503`) cleanly. Trigram indexes add modest write/storage overhead.
+
+## 10. Explicit Status Transition Table in Service Layer
+- **Decision:** Define `ALLOWED_STATUS_TRANSITIONS` as one dictionary in `app/services/request_service.py` and reject illegal transitions with `409 Conflict`.
+- **Why:** Keeping transitions in a single table makes the workflow easy to inspect, avoids scattered `if/elif` checks, and ensures `resolved_at` stays consistent when resolving or reopening tickets.
+- **Alternatives considered:** Storing transitions in a database lookup table or validating only on the frontend.
+- **Tradeoff:** Changing allowed transitions requires a code change, which is appropriate because workflow rules are core business logic.

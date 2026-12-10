@@ -3,7 +3,7 @@ from collections.abc import Generator
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import Engine, create_engine
+from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.orm import Session, sessionmaker
 
 import app.models  # noqa: F401
@@ -35,6 +35,8 @@ def test_settings() -> Settings:
 @pytest.fixture(scope="session")
 def test_engine() -> Generator[Engine, None, None]:
     engine = create_engine(TEST_DATABASE_URL, pool_pre_ping=True)
+    with engine.begin() as conn:
+        conn.execute(text("CREATE EXTENSION IF NOT EXISTS pg_trgm"))
     Base.metadata.drop_all(bind=engine)
     Base.metadata.create_all(bind=engine)
     yield engine
