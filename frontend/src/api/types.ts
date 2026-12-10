@@ -33,3 +33,83 @@ export interface ApiErrorEnvelope {
     details?: unknown;
   };
 }
+
+export interface PaginatedResponse<T> {
+  items: T[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+export type RequestCategory = "hardware" | "software" | "access" | "network" | "other";
+export type RequestPriority = "low" | "medium" | "high" | "urgent";
+export type RequestStatus = "open" | "in_progress" | "resolved" | "closed";
+export type RequestSort =
+  "created_at_desc" | "created_at_asc" | "updated_at_desc" | "priority_desc";
+
+export interface ServiceRequest {
+  id: string;
+  title: string;
+  description: string;
+  category: RequestCategory;
+  priority: RequestPriority;
+  status: RequestStatus;
+  created_by: string;
+  assigned_to: string | null;
+  resolved_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface RequestCreateInput {
+  title: string;
+  description: string;
+  category: RequestCategory;
+  priority: RequestPriority;
+}
+
+export interface RequestUpdateInput {
+  status?: RequestStatus;
+  priority?: RequestPriority;
+  category?: RequestCategory;
+  assigned_to?: string | null;
+}
+
+export interface ListRequestsParams {
+  status?: RequestStatus | "";
+  priority?: RequestPriority | "";
+  category?: RequestCategory | "";
+  assigned_to?: string;
+  q?: string;
+  sort?: RequestSort;
+  limit?: number;
+  offset?: number;
+}
+
+export interface CommentItem {
+  id: string;
+  request_id: string;
+  author_id: string;
+  author_name: string;
+  author_role: UserRole;
+  body: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CommentCreateInput {
+  body: string;
+}
+
+export type ActivityAction =
+  "created" | "status_changed" | "assigned" | "commented" | "priority_changed" | "category_changed";
+
+export interface ActivityItem {
+  id: string;
+  request_id: string;
+  actor_id: string;
+  actor_name: string;
+  action: ActivityAction;
+  details: Record<string, unknown>;
+  created_at: string;
+}

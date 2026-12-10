@@ -47,7 +47,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         {toasts.map((toast) => (
           <div
             key={toast.id}
-            role="alert"
+            role={toast.type === "error" ? "alert" : "status"}
             className={`pointer-events-auto flex items-start justify-between gap-3 rounded-lg border px-4 py-3 text-sm shadow-md ${TOAST_STYLES[toast.type]}`}
           >
             <span>{toast.message}</span>

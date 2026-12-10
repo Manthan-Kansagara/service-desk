@@ -16,12 +16,12 @@ export function LoginPage() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  if (isAuthenticated) {
-    return <Navigate to="/requests" replace />;
-  }
-
   const fromPath =
     (location.state as { from?: { pathname?: string } } | null)?.from?.pathname ?? "/requests";
+
+  if (isAuthenticated) {
+    return <Navigate to={fromPath} replace />;
+  }
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
