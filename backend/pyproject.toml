@@ -7,6 +7,7 @@ dependencies = [
     "alembic>=1.14,<2.0",
     "email-validator>=2.2,<3.0",
     "fastapi>=0.115,<1.0",
+    "httpx>=0.28,<1.0",
     "psycopg[binary]>=3.2,<4.0",
     "pwdlib[argon2]>=0.2,<1.0",
     "pydantic-settings>=2.6,<3.0",
@@ -17,7 +18,6 @@ dependencies = [
 
 [dependency-groups]
 dev = [
-    "httpx>=0.28,<1.0",
     "mypy>=1.13,<3.0",
     "pytest>=8.3,<10.0",
     "ruff>=0.8,<1.0",
@@ -26,6 +26,7 @@ dev = [
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+markers = ["live: optional live LLM API test (requires RUN_LIVE_LLM_TESTS=1 and LLM_API_KEY)"]
 
 [tool.ruff]
 target-version = "py312"

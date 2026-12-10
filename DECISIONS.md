@@ -68,3 +68,15 @@
 - **Why:** Recording activity in the same transaction guarantees the audit trail never drifts out of sync if a write fails, and composite `(request_id, created_at)` indexes make chronological pagination per ticket fast without sorting the full table.
 - **Alternatives considered:** Emitting activity events in a background task or database triggers.
 - **Tradeoff:** Request mutations do one extra `INSERT` inside the transaction; keeping it in the Python service layer makes `old`/`new` formatting and testing much simpler than SQL triggers.
+
+## 12. `LLMClient` Protocol, Groq Provider & Graceful `503` Fallback
+- **Decision:** Put AI triage behind an `LLMClient` protocol in `app/llm/base.py`, implement an `OpenAICompatibleLLMClient` using `httpx` (pointed at Groq via env vars), store prompts in `app/llm/prompts/*.md`, and return `503 AI_UNAVAILABLE` if the LLM times out or fails schema validation.
+- **Why:** Swapping from Groq to OpenAI or another provider requires changing only `app/llm/` or env vars. Delimiting untrusted user text in `<user_request>` tags and validating outputs against Pydantic enums prevents prompt injection from breaking downstream code, and failing with `503` guarantees core request creation always works when AI is down.
+- **Alternatives considered:** Installing a heavy vendor SDK or framework (`langchain`), or auto-saving AI predictions on submit.
+- **Tradeoff:** Keeping suggestions as an explicit editable step before submit adds one optional user click, which keeps humans in control of ticket accuracy.
+
+## 13. In-Process Sliding-Window Rate Limiter (Phase 1)
+- **Decision:** Implement a thread-safe in-process sliding-window limiter (`app/core/rate_limit.py`) per authenticated user on `/api/v1/ai/suggest`.
+- **Why:** Protects LLM quota from abuse with zero extra infrastructure or dependencies during Phase 1, while keeping the `check(key)` boundary ready to swap for Redis in Phase 2.
+- **Alternatives considered:** Redis-backed rate limiting immediately or `slowapi`.
+- **Tradeoff:** Counters live in each worker process's memory rather than being shared across multiple backend instances until Redis is added in Phase 2.

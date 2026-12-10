@@ -22,6 +22,13 @@ class Settings(BaseSettings):
     jwt_secret: str = "dev-only-insecure-secret-change-in-production-32bytes"
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 30
+    llm_provider: str = "groq"
+    llm_model: str = "llama-3.1-8b-instant"
+    llm_base_url: str = "https://api.groq.com/openai/v1"
+    llm_api_key: str = ""
+    llm_timeout_seconds: float = 10.0
+    ai_suggest_max_requests: int = 10
+    ai_suggest_window_seconds: int = 60
     cors_origins: str = "http://localhost:5173"
 
     @property

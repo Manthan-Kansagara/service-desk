@@ -240,4 +240,99 @@ describe("Frontend request workflows", () => {
       expect(screen.queryByRole("button", { name: /close request/i })).not.toBeInTheDocument();
     });
   });
+
+  it("fills editable AI suggestions without submitting until user clicks Submit Request", async () => {
+    let createCalls = 0;
+    vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
+      const url = String(input);
+      const method = init?.method ?? "GET";
+      if (url.endsWith("/auth/login")) {
+        return Promise.resolve(jsonResponse({ access_token: "jwt", token_type: "bearer" }));
+      }
+      if (url.endsWith("/auth/me")) {
+        return Promise.resolve(jsonResponse(SAMPLE_USER));
+      }
+      if (url.endsWith("/api/v1/ai/suggest") && method === "POST") {
+        return Promise.resolve(
+          jsonResponse({
+            category: "network",
+            priority: "urgent",
+            summary: "VPN tunnel drops every 10 minutes on home Wi-Fi.",
+          }),
+        );
+      }
+      if (url.endsWith("/api/v1/requests") && method === "POST") {
+        createCalls += 1;
+        return Promise.resolve(jsonResponse(SAMPLE_REQUEST, 201));
+      }
+      return Promise.resolve(jsonResponse({}, 404));
+    });
+
+    const user = await loginAndNavigate("/requests/new");
+    await screen.findByRole("heading", { name: "New Request" });
+
+    await user.type(screen.getByLabelText(/title/i), "VPN disconnects repeatedly");
+    await user.type(screen.getByLabelText(/description/i), "Drops every 10 minutes.");
+    await user.click(screen.getByRole("button", { name: /suggest category & summary/i }));
+
+    expect(await screen.findByLabelText(/ai summary/i)).toHaveValue(
+      "VPN tunnel drops every 10 minutes on home Wi-Fi.",
+    );
+    expect(screen.getByLabelText(/category/i)).toHaveValue("network");
+    expect(screen.getByLabelText(/priority/i)).toHaveValue("urgent");
+    expect(createCalls).toBe(0);
+  });
+
+  it("shows fallback message on AI 503 and still allows manual request submission", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
+      const url = String(input);
+      const method = init?.method ?? "GET";
+      if (url.endsWith("/auth/login")) {
+        return Promise.resolve(jsonResponse({ access_token: "jwt", token_type: "bearer" }));
+      }
+      if (url.endsWith("/auth/me")) {
+        return Promise.resolve(jsonResponse(SAMPLE_USER));
+      }
+      if (url.endsWith("/api/v1/ai/suggest") && method === "POST") {
+        return Promise.resolve(
+          jsonResponse(
+            {
+              error: {
+                code: "AI_UNAVAILABLE",
+                message: "Suggestion unavailable, please fill in manually.",
+                details: null,
+              },
+            },
+            503,
+          ),
+        );
+      }
+      if (url.endsWith("/api/v1/requests") && method === "POST") {
+        return Promise.resolve(jsonResponse(SAMPLE_REQUEST, 201));
+      }
+      if (url.endsWith(`/api/v1/requests/${SAMPLE_REQUEST.id}`)) {
+        return Promise.resolve(jsonResponse(SAMPLE_REQUEST));
+      }
+      if (url.includes("/comments") || url.includes("/activity")) {
+        return Promise.resolve(jsonResponse({ items: [], total: 0, limit: 100, offset: 0 }));
+      }
+      return Promise.resolve(jsonResponse({}, 404));
+    });
+
+    const user = await loginAndNavigate("/requests/new");
+    await screen.findByRole("heading", { name: "New Request" });
+
+    await user.type(screen.getByLabelText(/title/i), "Laptop battery drains fast");
+    await user.type(screen.getByLabelText(/description/i), "Drains in 30 minutes.");
+    await user.click(screen.getByRole("button", { name: /suggest category & summary/i }));
+
+    expect(
+      await screen.findByText("Suggestion unavailable, please fill in manually"),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /submit request/i }));
+    expect(
+      await screen.findByRole("heading", { name: "Laptop battery drains fast" }),
+    ).toBeVisible();
+  });
 });

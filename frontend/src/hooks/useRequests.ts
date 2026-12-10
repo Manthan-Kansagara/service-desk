@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { suggestRequestFields } from "../api/ai";
 import {
   addComment,
   createRequest,
@@ -10,6 +11,7 @@ import {
   updateRequest,
 } from "../api/requests";
 import type {
+  AISuggestInput,
   CommentCreateInput,
   ListRequestsParams,
   RequestCreateInput,
@@ -89,5 +91,13 @@ export function useAddCommentMutation(requestId: string) {
       void queryClient.invalidateQueries({ queryKey: ["request-comments", requestId] });
       void queryClient.invalidateQueries({ queryKey: ["request-activity", requestId] });
     },
+  });
+}
+
+export function useAISuggestMutation() {
+  const { token, logout } = useAuth();
+
+  return useMutation({
+    mutationFn: (payload: AISuggestInput) => suggestRequestFields(token!, payload, logout),
   });
 }
