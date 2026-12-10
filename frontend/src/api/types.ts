@@ -140,3 +140,14 @@ export interface DashboardStatsResponse {
   avg_resolution_hours: number | null;
   created_last_14_days: DailyRequestCount[];
 }
+
+export interface AISuggestInput {
+  title: string;
+  description: string;
+}
+
+export interface AISuggestResponse {
+  category: RequestCategory;
+  priority: RequestPriority;
+  summary: string;
+}

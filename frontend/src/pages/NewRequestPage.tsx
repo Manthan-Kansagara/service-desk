@@ -4,19 +4,51 @@ import { Link, useNavigate } from "react-router-dom";
 import { ApiError } from "../api/client";
 import type { RequestCategory, RequestPriority } from "../api/types";
 import { useToast } from "../components/ToastProvider";
-import { useCreateRequestMutation } from "../hooks/useRequests";
+import { useAISuggestMutation, useCreateRequestMutation } from "../hooks/useRequests";
 import { CATEGORY_OPTIONS, PRIORITY_OPTIONS } from "../lib/requestOptions";
 
 export function NewRequestPage() {
   const navigate = useNavigate();
   const { showToast } = useToast();
   const createMutation = useCreateRequestMutation();
+  const aiSuggestMutation = useAISuggestMutation();
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [category, setCategory] = useState<RequestCategory>("software");
   const [priority, setPriority] = useState<RequestPriority>("medium");
+  const [suggestedSummary, setSuggestedSummary] = useState("");
+  const [aiNotice, setAiNotice] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const handleSuggest = async () => {
+    setErrorMessage(null);
+    setAiNotice(null);
+
+    const trimmedTitle = title.trim();
+    const trimmedDescription = description.trim();
+    if (trimmedTitle.length < 3 || !trimmedDescription) {
+      setAiNotice("Enter a title (at least 3 characters) and description before asking AI.");
+      return;
+    }
+
+    try {
+      const suggestion = await aiSuggestMutation.mutateAsync({
+        title: trimmedTitle,
+        description: trimmedDescription,
+      });
+      setCategory(suggestion.category);
+      setPriority(suggestion.priority);
+      setSuggestedSummary(suggestion.summary);
+      setAiNotice("AI suggestions applied below. Review or edit anything before submitting.");
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 429) {
+        setAiNotice(err.message);
+      } else {
+        setAiNotice("Suggestion unavailable, please fill in manually");
+      }
+    }
+  };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -114,6 +146,44 @@ export function NewRequestPage() {
             required
           />
         </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3">
+          <div className="text-xs text-slate-600">
+            Optional AI helper suggests category, priority, and a short summary.
+          </div>
+          <button
+            type="button"
+            disabled={aiSuggestMutation.isPending}
+            onClick={() => void handleSuggest()}
+            className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-800 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {aiSuggestMutation.isPending ? "Suggesting..." : "Suggest category & summary"}
+          </button>
+        </div>
+
+        {aiNotice && (
+          <div
+            role="status"
+            className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700"
+          >
+            {aiNotice}
+          </div>
+        )}
+
+        {suggestedSummary && (
+          <div>
+            <label htmlFor="ai-summary" className="block text-sm font-medium text-slate-700">
+              AI Summary (editable preview)
+            </label>
+            <input
+              id="ai-summary"
+              type="text"
+              value={suggestedSummary}
+              onChange={(e) => setSuggestedSummary(e.target.value)}
+              className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-900 focus:outline-none"
+            />
+          </div>
+        )}
 
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
