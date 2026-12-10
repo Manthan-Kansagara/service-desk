@@ -62,3 +62,9 @@
 - **Why:** Keeping transitions in a single table makes the workflow easy to inspect, avoids scattered `if/elif` checks, and ensures `resolved_at` stays consistent when resolving or reopening tickets.
 - **Alternatives considered:** Storing transitions in a database lookup table or validating only on the frontend.
 - **Tradeoff:** Changing allowed transitions requires a code change, which is appropriate because workflow rules are core business logic.
+
+## 11. Same-Transaction Activity Logging & Timeline Indexes
+- **Decision:** Write `activity_log` rows inside the exact same SQLAlchemy transaction as request creation, updates, and comments, and index `(request_id, created_at)` on both `comments` and `activity_log`.
+- **Why:** Recording activity in the same transaction guarantees the audit trail never drifts out of sync if a write fails, and composite `(request_id, created_at)` indexes make chronological pagination per ticket fast without sorting the full table.
+- **Alternatives considered:** Emitting activity events in a background task or database triggers.
+- **Tradeoff:** Request mutations do one extra `INSERT` inside the transaction; keeping it in the Python service layer makes `old`/`new` formatting and testing much simpler than SQL triggers.

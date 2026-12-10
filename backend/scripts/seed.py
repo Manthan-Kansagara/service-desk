@@ -5,6 +5,8 @@ from sqlalchemy.orm import Session
 
 from app.core.security import hash_password
 from app.db.session import SessionLocal
+from app.models.activity import ActivityAction, ActivityLog
+from app.models.comment import Comment
 from app.models.request import (
     RequestCategory,
     RequestPriority,
@@ -126,17 +128,47 @@ def seed_requests(db: Session, users_by_email: dict[str, User]) -> None:
         if existing is not None:
             continue
         assignee_id = users_by_email[spec.assignee_email].id if spec.assignee_email else None
+        req = ServiceRequest(
+            title=spec.title,
+            description=spec.description,
+            category=spec.category.value,
+            priority=spec.priority.value,
+            status=spec.status.value,
+            created_by=creator.id,
+            assigned_to=assignee_id,
+        )
+        db.add(req)
+        db.flush()
         db.add(
-            ServiceRequest(
-                title=spec.title,
-                description=spec.description,
-                category=spec.category.value,
-                priority=spec.priority.value,
-                status=spec.status.value,
-                created_by=creator.id,
-                assigned_to=assignee_id,
+            ActivityLog(
+                request_id=req.id,
+                actor_id=creator.id,
+                action=ActivityAction.CREATED.value,
+                details={
+                    "title": req.title,
+                    "category": req.category,
+                    "priority": req.priority,
+                    "status": req.status,
+                },
             )
         )
+        if spec.creator_email == "priya@example.com" and spec.status == RequestStatus.IN_PROGRESS:
+            admin = users_by_email["admin@example.com"]
+            comment = Comment(
+                request_id=req.id,
+                author_id=admin.id,
+                body="Working on granting read-only staging analytics access today.",
+            )
+            db.add(comment)
+            db.flush()
+            db.add(
+                ActivityLog(
+                    request_id=req.id,
+                    actor_id=admin.id,
+                    action=ActivityAction.COMMENTED.value,
+                    details={"comment_id": str(comment.id)},
+                )
+            )
         created += 1
     print(f"Requests seeded: created {created} ({len(DEMO_REQUESTS)} total sample requests).")
 
