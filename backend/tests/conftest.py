@@ -129,3 +129,28 @@ def admin_auth_headers(admin_user: User, test_settings: Settings) -> dict[str, s
         settings=test_settings,
     )
     return {"Authorization": f"Bearer {token}"}
+
+
+@pytest.fixture
+def second_user(db_session: Session) -> User:
+    user = User(
+        email="other@example.com",
+        full_name="Other User",
+        password_hash=hash_password("Password123!"),
+        role=UserRole.USER.value,
+        is_active=True,
+    )
+    db_session.add(user)
+    db_session.commit()
+    db_session.refresh(user)
+    return user
+
+
+@pytest.fixture
+def second_user_auth_headers(second_user: User, test_settings: Settings) -> dict[str, str]:
+    token = create_access_token(
+        subject=str(second_user.id),
+        role=second_user.role,
+        settings=test_settings,
+    )
+    return {"Authorization": f"Bearer {token}"}

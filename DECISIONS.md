@@ -35,3 +35,18 @@
 - **Why:** Login and registration always look up users by email; the index keeps lookups fast (`O(log n)`), and normalizing + constraining lowercase prevents duplicate accounts like `User@x.com` vs `user@x.com`.
 - **Alternatives considered:** Postgres `citext` extension.
 - **Tradeoff:** Standard `VARCHAR` + `CHECK` works on every Postgres host without needing extra extensions.
+
+## 7. `requests` Table Indexes (`created_by`, `status`, `assigned_to`, `created_at`)
+- **Decision:** Add B-tree indexes on `requests.created_by`, `requests.status`, `requests.assigned_to`, and `requests.created_at`.
+- **Why:**
+  - `created_by`: Every normal user's `GET /api/v1/requests` filters by `created_by = current_user.id`.
+  - `status` & `assigned_to`: Admin queue views and dashboard counts filter and group by status and assignee.
+  - `created_at`: Default list sorting (`ORDER BY created_at DESC`) and 14-day dashboard trend queries scan recent rows by creation time.
+- **Alternatives considered:** Leaving only the primary key index or adding composite indexes prematurely.
+- **Tradeoff:** Four small indexes slightly slow down writes (`INSERT`/`UPDATE`), which is negligible compared to read/filter speedups on a service desk workload.
+
+## 8. No `DELETE /requests/{id}` Endpoint (Use `closed` Status Instead)
+- **Decision:** Omit `DELETE /api/v1/requests/{id}` and represent cancelled/finished work with `status = 'closed'`.
+- **Why:** Service desk requests need an intact audit trail (comments, activity log, dashboard metrics). Hard-deleting rows breaks historical reporting and hides past actions.
+- **Alternatives considered:** Admin-only hard delete or adding a soft-delete `deleted_at` column.
+- **Tradeoff:** Admins cannot permanently remove test tickets via the API; closing a ticket keeps history clean without extra soft-delete query filters everywhere.
