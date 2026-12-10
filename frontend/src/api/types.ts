@@ -113,3 +113,30 @@ export interface ActivityItem {
   details: Record<string, unknown>;
   created_at: string;
 }
+
+export interface ListUsersParams {
+  role?: UserRole | "";
+  is_active?: boolean | "";
+  q?: string;
+  limit?: number;
+  offset?: number;
+}
+
+export interface UserUpdateInput {
+  role?: UserRole;
+  is_active?: boolean;
+}
+
+export interface DailyRequestCount {
+  date: string;
+  count: number;
+}
+
+export interface DashboardStatsResponse {
+  total_requests: number;
+  by_status: Record<RequestStatus, number>;
+  by_priority: Record<RequestPriority, number>;
+  by_category: Record<RequestCategory, number>;
+  avg_resolution_hours: number | null;
+  created_last_14_days: DailyRequestCount[];
+}

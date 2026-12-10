@@ -2,9 +2,17 @@ import { useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
 
 import { ApiError } from "../api/client";
-import type { ActivityItem } from "../api/types";
+import type {
+  ActivityItem,
+  RequestCategory,
+  RequestPriority,
+  RequestStatus,
+  RequestUpdateInput,
+  ServiceRequest,
+} from "../api/types";
 import { CategoryBadge, PriorityBadge, StatusBadge } from "../components/StatusBadges";
 import { useToast } from "../components/ToastProvider";
+import { useUsersQuery } from "../hooks/useAdmin";
 import { useAuth } from "../hooks/useAuth";
 import {
   useActivityQuery,
@@ -13,7 +21,19 @@ import {
   useRequestQuery,
   useUpdateRequestMutation,
 } from "../hooks/useRequests";
-import { formatDateTime } from "../lib/requestOptions";
+import {
+  CATEGORY_OPTIONS,
+  PRIORITY_OPTIONS,
+  STATUS_OPTIONS,
+  formatDateTime,
+} from "../lib/requestOptions";
+
+const ALLOWED_NEXT_STATUSES: Record<RequestStatus, RequestStatus[]> = {
+  open: ["open", "in_progress"],
+  in_progress: ["in_progress", "resolved"],
+  resolved: ["resolved", "in_progress", "closed"],
+  closed: ["closed"],
+};
 
 function formatActivityText(entry: ActivityItem): string {
   const details = entry.details;
@@ -35,9 +55,154 @@ function formatActivityText(entry: ActivityItem): string {
   }
 }
 
+function AdminTriagePanel({ req }: { req: ServiceRequest }) {
+  const { showToast } = useToast();
+  const updateMutation = useUpdateRequestMutation(req.id);
+  const adminsQuery = useUsersQuery({ role: "admin", is_active: true, limit: 100 });
+
+  const [status, setStatus] = useState<RequestStatus>(req.status);
+  const [priority, setPriority] = useState<RequestPriority>(req.priority);
+  const [category, setCategory] = useState<RequestCategory>(req.category);
+  const [assignedTo, setAssignedTo] = useState<string>(req.assigned_to ?? "");
+  const [triageError, setTriageError] = useState<string | null>(null);
+
+  const allowedStatuses = ALLOWED_NEXT_STATUSES[req.status];
+  const admins = adminsQuery.data?.items ?? [];
+
+  const handleSave = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setTriageError(null);
+
+    const payload: RequestUpdateInput = {};
+    if (status !== req.status) payload.status = status;
+    if (priority !== req.priority) payload.priority = priority;
+    if (category !== req.category) payload.category = category;
+    const nextAssignee = assignedTo || null;
+    if (nextAssignee !== req.assigned_to) payload.assigned_to = nextAssignee;
+
+    if (Object.keys(payload).length === 0) {
+      showToast("info", "No changes to save.");
+      return;
+    }
+
+    try {
+      await updateMutation.mutateAsync(payload);
+      showToast("success", "Request updated.");
+    } catch (err) {
+      setTriageError(err instanceof ApiError ? err.message : "Failed to update request.");
+    }
+  };
+
+  return (
+    <section
+      aria-label="Admin controls"
+      className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm"
+    >
+      <h2 className="text-base font-semibold text-slate-900">Admin Controls</h2>
+      <p className="mt-0.5 text-xs text-slate-500">
+        Update workflow status, priority, category, or assign an administrator.
+      </p>
+
+      {triageError && (
+        <div
+          role="alert"
+          className="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800"
+        >
+          {triageError}
+        </div>
+      )}
+
+      <form onSubmit={handleSave} className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div>
+          <label htmlFor="admin-status" className="block text-xs font-medium text-slate-600">
+            Status
+          </label>
+          <select
+            id="admin-status"
+            value={status}
+            onChange={(e) => setStatus(e.target.value as RequestStatus)}
+            className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-slate-900 focus:outline-none"
+          >
+            {STATUS_OPTIONS.filter((opt) => allowedStatuses.includes(opt.value)).map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <label htmlFor="admin-priority" className="block text-xs font-medium text-slate-600">
+            Priority
+          </label>
+          <select
+            id="admin-priority"
+            value={priority}
+            onChange={(e) => setPriority(e.target.value as RequestPriority)}
+            className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-slate-900 focus:outline-none"
+          >
+            {PRIORITY_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <label htmlFor="admin-category" className="block text-xs font-medium text-slate-600">
+            Category
+          </label>
+          <select
+            id="admin-category"
+            value={category}
+            onChange={(e) => setCategory(e.target.value as RequestCategory)}
+            className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-slate-900 focus:outline-none"
+          >
+            {CATEGORY_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <label htmlFor="admin-assignee" className="block text-xs font-medium text-slate-600">
+            Assignee
+          </label>
+          <select
+            id="admin-assignee"
+            value={assignedTo}
+            onChange={(e) => setAssignedTo(e.target.value)}
+            className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-slate-900 focus:outline-none"
+          >
+            <option value="">Unassigned</option>
+            {admins.map((admin) => (
+              <option key={admin.id} value={admin.id}>
+                {admin.full_name}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="sm:col-span-2 lg:col-span-4 flex justify-end">
+          <button
+            type="submit"
+            disabled={updateMutation.isPending}
+            className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
+          >
+            {updateMutation.isPending ? "Saving..." : "Save Changes"}
+          </button>
+        </div>
+      </form>
+    </section>
+  );
+}
+
 export function RequestDetailPage() {
   const { requestId = "" } = useParams<{ requestId: string }>();
-  const { user } = useAuth();
+  const { user, isAdmin } = useAuth();
   const { showToast } = useToast();
 
   const requestQuery = useRequestQuery(requestId);
@@ -79,8 +244,7 @@ export function RequestDetailPage() {
   }
 
   const req = requestQuery.data;
-  const canClose =
-    req.status === "resolved" && (user?.id === req.created_by || user?.role === "admin");
+  const canOwnerClose = req.status === "resolved" && user?.id === req.created_by && !isAdmin;
 
   const handleCloseRequest = async () => {
     try {
@@ -115,8 +279,11 @@ export function RequestDetailPage() {
   return (
     <div className="space-y-6">
       <div>
-        <Link to="/requests" className="text-sm font-medium text-slate-600 hover:text-slate-900">
-          ← Back to My Requests
+        <Link
+          to={isAdmin ? "/admin/requests" : "/requests"}
+          className="text-sm font-medium text-slate-600 hover:text-slate-900"
+        >
+          ← Back to {isAdmin ? "All Requests" : "My Requests"}
         </Link>
       </div>
 
@@ -131,7 +298,7 @@ export function RequestDetailPage() {
             </div>
           </div>
 
-          {canClose && (
+          {canOwnerClose && (
             <button
               type="button"
               disabled={updateRequestMutation.isPending}
@@ -164,6 +331,8 @@ export function RequestDetailPage() {
           </div>
         </dl>
       </section>
+
+      {isAdmin && <AdminTriagePanel key={`${req.id}-${req.updated_at}`} req={req} />}
 
       <div className="grid gap-6 lg:grid-cols-3">
         <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-6 shadow-sm lg:col-span-2">

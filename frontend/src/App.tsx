@@ -5,10 +5,12 @@ import { Layout } from "./components/Layout";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 import { ToastProvider } from "./components/ToastProvider";
 import { AuthProvider } from "./hooks/useAuth";
+import { AdminDashboardPage } from "./pages/AdminDashboardPage";
+import { AdminRequestsPage } from "./pages/AdminRequestsPage";
+import { AdminUsersPage } from "./pages/AdminUsersPage";
 import { LoginPage } from "./pages/LoginPage";
 import { NewRequestPage } from "./pages/NewRequestPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
-import { PlaceholderPage } from "./pages/PlaceholderPage";
 import { RegisterPage } from "./pages/RegisterPage";
 import { RequestDetailPage } from "./pages/RequestDetailPage";
 import { RequestsListPage } from "./pages/RequestsListPage";
@@ -63,10 +65,7 @@ export function AppRoutes() {
         element={
           <ProtectedRoute requireAdmin>
             <Layout>
-              <PlaceholderPage
-                title="All Requests (Admin)"
-                description="Admin request management will be connected in Slice 10."
-              />
+              <AdminRequestsPage />
             </Layout>
           </ProtectedRoute>
         }
@@ -76,10 +75,7 @@ export function AppRoutes() {
         element={
           <ProtectedRoute requireAdmin>
             <Layout>
-              <PlaceholderPage
-                title="Users Management"
-                description="User administration will be connected in Slice 10."
-              />
+              <AdminUsersPage />
             </Layout>
           </ProtectedRoute>
         }
@@ -89,10 +85,7 @@ export function AppRoutes() {
         element={
           <ProtectedRoute requireAdmin>
             <Layout>
-              <PlaceholderPage
-                title="Operations Dashboard"
-                description="Dashboard charts and metrics will be connected in Slice 10."
-              />
+              <AdminDashboardPage />
             </Layout>
           </ProtectedRoute>
         }
