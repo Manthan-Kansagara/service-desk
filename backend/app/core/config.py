@@ -19,6 +19,9 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
 
     database_url: str = "postgresql+psycopg://postgres:postgres@localhost:5434/service_desk"
+    jwt_secret: str = "dev-only-insecure-secret-change-in-production-32bytes"
+    jwt_algorithm: str = "HS256"
+    access_token_expire_minutes: int = 30
     cors_origins: str = "http://localhost:5173"
 
     @property
@@ -30,12 +33,16 @@ def validate_startup_settings(settings: Settings) -> None:
     """Fail fast at startup if required configuration is missing or unsafe."""
     if not settings.database_url.strip():
         raise RuntimeError("DATABASE_URL must be set and non-empty.")
+    if not settings.jwt_secret.strip():
+        raise RuntimeError("JWT_SECRET must be set and non-empty.")
 
     if settings.app_env.lower() == "production":
         if settings.debug:
             raise RuntimeError("DEBUG must be false in production.")
         if "postgres:postgres@localhost" in settings.database_url:
             raise RuntimeError("DATABASE_URL cannot use the local dev default in production.")
+        if "dev-only-insecure-secret" in settings.jwt_secret or len(settings.jwt_secret) < 32:
+            raise RuntimeError("JWT_SECRET must be a strong 32+ character secret in production.")
 
 
 @lru_cache
