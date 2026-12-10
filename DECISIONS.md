@@ -86,3 +86,9 @@
 - **Why:** Prevents clickjacking, MIME sniffing, overly broad cross-origin access, and oversized-payload memory exhaustion at the API edge.
 - **Alternatives considered:** Relying solely on reverse-proxy/hosting defaults.
 - **Tradeoff:** Enforcing security headers and payload caps inside FastAPI ensures consistent protection across local dev, Docker, and any cloud host.
+
+## 15. Production Container Startup Migrations (`alembic upgrade head`) & Hosting Split
+- **Decision:** Run `alembic upgrade head` in `backend/scripts/start.sh` right before `uvicorn` starts, inside a non-root `python:3.12.6-slim` container (`uv sync --frozen --no-dev`), and deploy across Neon (Postgres) + Render (backend) + Vercel (frontend).
+- **Why:** Free-tier web hosts like Render do not run a separate paid pre-deploy release job, so running idempotent migrations at container boot ensures schema updates apply automatically on deploy. Splitting static frontend (Vercel), container API (Render), and serverless Postgres (Neon) avoids 30-day database expiry and keeps cold starts fast on the UI.
+- **Alternatives considered:** Running migrations manually from a laptop before deploy, or hosting frontend + backend + Postgres on one VPS.
+- **Tradeoff:** If the app later scales to multiple backend replicas booting simultaneously, migrations should move to a dedicated single-run release job so two containers do not race on `alembic upgrade`.

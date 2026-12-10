@@ -97,3 +97,13 @@ jobs:
 
       - name: Build frontend
         run: npm run build
+
+  docker:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build backend production Docker image
+        run: docker build -t service-desk-backend:ci ./backend
