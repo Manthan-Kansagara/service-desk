@@ -118,7 +118,7 @@ def test_ai_suggest_retries_invalid_json_once_and_succeeds(
     llm = OpenAICompatibleLLMClient(
         base_url="https://api.groq.com/openai/v1",
         api_key="test-key",
-        model="llama-3.1-8b-instant",
+        model="openai/gpt-oss-20b",
         sleep_fn=lambda _s: None,
         transport=httpx.MockTransport(handler),
     )
@@ -152,7 +152,7 @@ def test_ai_suggest_invalid_output_falls_back_to_503(
     llm = OpenAICompatibleLLMClient(
         base_url="https://api.groq.com/openai/v1",
         api_key="test-key",
-        model="llama-3.1-8b-instant",
+        model="openai/gpt-oss-20b",
         sleep_fn=lambda _s: None,
         transport=httpx.MockTransport(handler),
     )
@@ -189,7 +189,7 @@ def test_ai_suggest_timeout_retries_and_returns_503(
     llm = OpenAICompatibleLLMClient(
         base_url="https://api.groq.com/openai/v1",
         api_key="test-key",
-        model="llama-3.1-8b-instant",
+        model="openai/gpt-oss-20b",
         max_retries=2,
         sleep_fn=lambda _s: None,
         transport=httpx.MockTransport(handler),
@@ -221,7 +221,7 @@ def test_ai_suggest_4xx_does_not_retry(
     llm = OpenAICompatibleLLMClient(
         base_url="https://api.groq.com/openai/v1",
         api_key="bad-key",
-        model="llama-3.1-8b-instant",
+        model="openai/gpt-oss-20b",
         max_retries=2,
         sleep_fn=lambda _s: None,
         transport=httpx.MockTransport(handler),

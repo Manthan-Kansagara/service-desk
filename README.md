@@ -39,7 +39,7 @@ Includes an optional AI triage helper (`POST /api/v1/ai/suggest`) with strict sc
 | Backend | Python 3.12, FastAPI, Pydantic v2, SQLAlchemy 2.x (sync), Alembic |
 | Database | PostgreSQL 16 (`pg_trgm` extension for substring search) |
 | Auth & Security | `pwdlib[argon2]`, `pyjwt`, `email-validator`, sliding-window rate limiter |
-| LLM Integration | `httpx` behind `LLMClient` protocol (Groq `llama-3.1-8b-instant`) |
+| LLM Integration | `httpx` behind `LLMClient` protocol (Groq `openai/gpt-oss-20b`) |
 | Testing & Quality | `pytest` + `httpx`, `ruff`, `mypy`, Vitest + React Testing Library, ESLint, Prettier |
 | Deployment | Docker (`python:3.12.6-slim`, non-root), Render, Neon Postgres, Vercel, GitHub Actions CI |
 
@@ -104,7 +104,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the request sequence diagra
 | `JWT_ALGORITHM` | No | `HS256` | JWT signing algorithm |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | No | `30` | Access token lifetime |
 | `LLM_PROVIDER` | No | `groq` | Configured LLM provider name |
-| `LLM_MODEL` | No | `llama-3.1-8b-instant` | Model identifier |
+| `LLM_MODEL` | No | `openai/gpt-oss-20b` | Model identifier |
 | `LLM_BASE_URL` | No | `https://api.groq.com/openai/v1` | OpenAI-compatible API base URL |
 | `LLM_API_KEY` | Optional | Empty | API key for `/api/v1/ai/suggest` (`503` fallback if empty) |
 | `LLM_TIMEOUT_SECONDS` | No | `10.0` | Upstream LLM timeout |
