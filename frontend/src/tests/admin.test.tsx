@@ -1,0 +1,221 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
+import { describe, expect, it, vi } from "vitest";
+
+import { AppRoutes } from "../App";
+import type { ServiceRequest } from "../api/types";
+import { ToastProvider } from "../components/ToastProvider";
+import { AuthProvider } from "../hooks/useAuth";
+
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+const ADMIN_USER = {
+  id: "admin-1",
+  email: "admin@example.com",
+  full_name: "Alex Admin",
+  role: "admin" as const,
+  is_active: true,
+  created_at: "2026-12-11T00:00:00Z",
+  updated_at: "2026-12-11T00:00:00Z",
+};
+
+const REGULAR_USER = {
+  id: "user-1",
+  email: "priya@example.com",
+  full_name: "Priya Sharma",
+  role: "user" as const,
+  is_active: true,
+  created_at: "2026-12-11T00:00:00Z",
+  updated_at: "2026-12-11T00:00:00Z",
+};
+
+async function loginAs(email: string, initialPath: string) {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+
+  render(
+    <QueryClientProvider client={queryClient}>
+      <ToastProvider>
+        <AuthProvider>
+          <MemoryRouter initialEntries={[initialPath]}>
+            <AppRoutes />
+          </MemoryRouter>
+        </AuthProvider>
+      </ToastProvider>
+    </QueryClientProvider>,
+  );
+
+  const user = userEvent.setup();
+  await user.type(screen.getByLabelText(/email/i), email);
+  await user.type(screen.getByLabelText(/password/i), "DemoPassword123!");
+  await user.click(screen.getByRole("button", { name: /sign in/i }));
+  return user;
+}
+
+describe("Frontend admin screens", () => {
+  it("blocks regular users from /admin/dashboard with access denied", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = String(input);
+      if (url.endsWith("/auth/login")) {
+        return Promise.resolve(jsonResponse({ access_token: "jwt", token_type: "bearer" }));
+      }
+      if (url.endsWith("/auth/me")) {
+        return Promise.resolve(jsonResponse(REGULAR_USER));
+      }
+      return Promise.resolve(jsonResponse({}, 404));
+    });
+
+    await loginAs(REGULAR_USER.email, "/admin/dashboard");
+    expect(await screen.findByRole("heading", { name: "Access denied" })).toBeInTheDocument();
+  });
+
+  it("renders admin dashboard stats and error retry state", async () => {
+    let shouldFail = true;
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = String(input);
+      if (url.endsWith("/auth/login")) {
+        return Promise.resolve(jsonResponse({ access_token: "jwt", token_type: "bearer" }));
+      }
+      if (url.endsWith("/auth/me")) {
+        return Promise.resolve(jsonResponse(ADMIN_USER));
+      }
+      if (url.endsWith("/api/v1/dashboard/stats")) {
+        if (shouldFail) {
+          shouldFail = false;
+          return Promise.resolve(
+            jsonResponse(
+              { error: { code: "DB_DOWN", message: "Stats unavailable", details: null } },
+              503,
+            ),
+          );
+        }
+        return Promise.resolve(
+          jsonResponse({
+            total_requests: 5,
+            by_status: { open: 2, in_progress: 1, resolved: 1, closed: 1 },
+            by_priority: { low: 1, medium: 2, high: 1, urgent: 1 },
+            by_category: { hardware: 2, software: 1, access: 1, network: 1, other: 0 },
+            avg_resolution_hours: 3.5,
+            created_last_14_days: Array.from({ length: 14 }, (_, idx) => ({
+              date: `2026-12-${String(idx + 1).padStart(2, "0")}`,
+              count: idx === 13 ? 2 : 0,
+            })),
+          }),
+        );
+      }
+      return Promise.resolve(jsonResponse({}, 404));
+    });
+
+    const user = await loginAs(ADMIN_USER.email, "/admin/dashboard");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Stats unavailable");
+
+    await user.click(screen.getByRole("button", { name: /try again/i }));
+    expect(
+      await screen.findByRole("heading", { name: "Operations Dashboard" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("3.5h")).toBeInTheDocument();
+    expect(screen.getByText("5")).toBeInTheDocument();
+  });
+
+  it("lists users, disables self controls, and deactivates another user", async () => {
+    const users = [{ ...ADMIN_USER }, { ...REGULAR_USER }];
+    vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
+      const url = String(input);
+      const method = init?.method ?? "GET";
+      if (url.endsWith("/auth/login")) {
+        return Promise.resolve(jsonResponse({ access_token: "jwt", token_type: "bearer" }));
+      }
+      if (url.endsWith("/auth/me")) {
+        return Promise.resolve(jsonResponse(ADMIN_USER));
+      }
+      if (url.includes(`/api/v1/users/${REGULAR_USER.id}`) && method === "PATCH") {
+        users[1] = { ...users[1], is_active: false };
+        return Promise.resolve(jsonResponse(users[1]));
+      }
+      if (url.includes("/api/v1/users")) {
+        return Promise.resolve(
+          jsonResponse({ items: users, total: users.length, limit: 20, offset: 0 }),
+        );
+      }
+      return Promise.resolve(jsonResponse({}, 404));
+    });
+
+    const user = await loginAs(ADMIN_USER.email, "/admin/users");
+    expect(await screen.findByText("Priya Sharma")).toBeInTheDocument();
+
+    const deactivateButtons = screen.getAllByRole("button", { name: "Deactivate" });
+    expect(deactivateButtons[0]).toBeDisabled();
+    expect(deactivateButtons[1]).toBeEnabled();
+
+    await user.click(deactivateButtons[1]);
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Activate" })).toBeInTheDocument();
+    });
+  });
+
+  it("allows admins to triage status and assignee on RequestDetailPage", async () => {
+    let requestItem: ServiceRequest = {
+      id: "req-1",
+      title: "VPN drops frequently",
+      description: "Disconnects on Wi-Fi",
+      category: "network",
+      priority: "medium",
+      status: "open",
+      created_by: "user-1",
+      assigned_to: null,
+      resolved_at: null,
+      created_at: "2026-12-11T00:00:00Z",
+      updated_at: "2026-12-11T00:00:00Z",
+    };
+
+    vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
+      const url = String(input);
+      const method = init?.method ?? "GET";
+      if (url.endsWith("/auth/login")) {
+        return Promise.resolve(jsonResponse({ access_token: "jwt", token_type: "bearer" }));
+      }
+      if (url.endsWith("/auth/me")) {
+        return Promise.resolve(jsonResponse(ADMIN_USER));
+      }
+      if (url.includes("/api/v1/users")) {
+        return Promise.resolve(
+          jsonResponse({ items: [ADMIN_USER], total: 1, limit: 100, offset: 0 }),
+        );
+      }
+      if (url.includes("/comments") || url.includes("/activity")) {
+        return Promise.resolve(jsonResponse({ items: [], total: 0, limit: 100, offset: 0 }));
+      }
+      if (url.endsWith("/api/v1/requests/req-1") && method === "PATCH") {
+        requestItem = {
+          ...requestItem,
+          status: "in_progress",
+          assigned_to: ADMIN_USER.id,
+        };
+        return Promise.resolve(jsonResponse(requestItem));
+      }
+      if (url.endsWith("/api/v1/requests/req-1")) {
+        return Promise.resolve(jsonResponse(requestItem));
+      }
+      return Promise.resolve(jsonResponse({}, 404));
+    });
+
+    const user = await loginAs(ADMIN_USER.email, "/requests/req-1");
+    expect(await screen.findByRole("heading", { name: "Admin Controls" })).toBeInTheDocument();
+
+    await user.selectOptions(screen.getByLabelText("Status"), "in_progress");
+    await user.selectOptions(screen.getByLabelText("Assignee"), ADMIN_USER.id);
+    await user.click(screen.getByRole("button", { name: /save changes/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText("In Progress", { selector: "span" })).toBeInTheDocument();
+    });
+  });
+});
