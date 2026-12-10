@@ -1,0 +1,43 @@
+from functools import lru_cache
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """Application settings loaded from environment variables."""
+
+    model_config = SettingsConfigDict(
+        env_file=("../.env", ".env"),
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    app_name: str = "Service Desk"
+    app_version: str = "0.1.0"
+    app_env: str = "development"
+    debug: bool = True
+    log_level: str = "INFO"
+
+    database_url: str = "postgresql+psycopg://postgres:postgres@localhost:5434/service_desk"
+    cors_origins: str = "http://localhost:5173"
+
+    @property
+    def cors_origins_list(self) -> list[str]:
+        return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+
+
+def validate_startup_settings(settings: Settings) -> None:
+    """Fail fast at startup if required configuration is missing or unsafe."""
+    if not settings.database_url.strip():
+        raise RuntimeError("DATABASE_URL must be set and non-empty.")
+
+    if settings.app_env.lower() == "production":
+        if settings.debug:
+            raise RuntimeError("DEBUG must be false in production.")
+        if "postgres:postgres@localhost" in settings.database_url:
+            raise RuntimeError("DATABASE_URL cannot use the local dev default in production.")
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
