@@ -9,7 +9,7 @@ from app.core.config import Settings, get_settings
 from app.core.errors import AppError
 from app.core.security import decode_access_token
 from app.db.session import get_db
-from app.models.user import User
+from app.models.user import User, UserRole
 from app.services.auth_service import get_user_by_id
 
 # auto_error=False lets our global AppError handler return a consistent 401 JSON body.
@@ -66,3 +66,16 @@ def get_current_user(
     # Store only user_id (never email) so request logs stay free of PII.
     request.state.user_id = str(user.id)
     return user
+
+
+def require_admin(
+    current_user: Annotated[User, Depends(get_current_user)],
+) -> User:
+    """Require an authenticated admin user."""
+    if current_user.role != UserRole.ADMIN.value:
+        raise AppError(
+            status_code=403,
+            code="FORBIDDEN",
+            message="Admin privileges are required.",
+        )
+    return current_user

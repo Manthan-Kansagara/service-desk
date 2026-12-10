@@ -6,6 +6,8 @@ from sqlalchemy.orm import Session
 
 from app.core.config import Settings
 from app.models.user import User
+from app.schemas.auth import LoginRequest
+from scripts.seed import DEMO_USERS
 
 
 def test_register_creates_standard_user_and_hides_password_hash(client: TestClient) -> None:
@@ -165,3 +167,9 @@ def test_me_with_deactivated_user_returns_403(
 
     assert response.status_code == 403
     assert response.json()["error"]["code"] == "ACCOUNT_INACTIVE"
+
+
+def test_seed_demo_users_pass_login_validation() -> None:
+    for spec in DEMO_USERS:
+        parsed = LoginRequest(email=spec.email, password=spec.password)
+        assert parsed.email == spec.email
