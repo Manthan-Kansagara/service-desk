@@ -23,10 +23,10 @@ Includes an optional AI triage helper (`POST /api/v1/ai/suggest`) with strict sc
 
 ## Features
 
-- **Authentication & RBAC:** Registration, Argon2id password hashing, short-lived Bearer JWTs, `user` and `admin` roles, and server-side ownership checks on every request.
+- **Authentication & RBAC:** Registration, Argon2id password hashing, short-lived in-memory Bearer JWTs paired with rotating `httpOnly` refresh cookies (`/auth/refresh` with reuse detection, `/auth/logout`), `user` and `admin` roles, env-gated demo login helpers (`VITE_SHOW_DEMO_HELP`), and server-side ownership checks on every request.
 - **Request Workflow & State Machine:** Enforces allowed transitions (`open -> in_progress -> resolved -> closed`, plus `resolved -> in_progress`), returning `409 Conflict` on invalid transitions and automatically managing `resolved_at`.
-- **Search, Filtering & Pagination:** Filter by status, priority, category, and assignee; search title/description accelerated by PostgreSQL `pg_trgm` GIN indexes; sort and paginate (`{items, total, limit, offset}`).
-- **Comments & Automatic Activity Log:** Service-layer mutations and comments atomically record `activity_log` entries (`created`, `assigned`, `priority_changed`, `category_changed`, `status_changed`, `commented`) in the same database transaction.
+- **Search, Filtering & Admin Queues:** Filter by status, priority, category, assignee, or `unassigned=true`; admin queue tabs (`All`, `Unassigned`, `Assigned to me`, `Urgent`) and one-click **Assign to me**; title/description search accelerated by PostgreSQL `pg_trgm` GIN indexes; sort and paginate (`{items, total, limit, offset}`).
+- **Comments, Internal Notes & Automatic Activity Log:** Supports public comments plus admin-only internal notes (`is_internal`) hidden from requesters across comment lists, totals, and activity logs; mutations and comments atomically record `activity_log` entries (`created`, `assigned`, `priority_changed`, `category_changed`, `status_changed`, `commented`) in the same database transaction.
 - **Admin Dashboard & User Management:** SQL-aggregated metrics (counts by status/priority/category, average resolution hours, 14-day daily trend) and user role/activation management with self-lockout protection.
 - **Optional AI Triage Helper:** "Suggest category & summary" button calls `POST /api/v1/ai/suggest` behind an `LLMClient` protocol (Groq Chat Completions), wrapped in prompt-injection delimiters, a `10s` timeout, per-user rate limiting, and `503 AI_UNAVAILABLE` fallback.
 - **Security Hardening:** In-process rate limiting on login/register/AI, security headers (`nosniff`, `DENY`, `Referrer-Policy`, HSTS in production), explicit CORS allowlists, `64 KB` payload cap, and standardized JSON error responses.
@@ -47,7 +47,7 @@ Includes an optional AI triage helper (`POST /api/v1/ai/suggest`) with strict sc
 
 ```mermaid
 flowchart LR
-    Browser["React SPA (Vercel)"] -->|"HTTPS JSON + Bearer JWT"| API["FastAPI API (Render)"]
+    Browser["React SPA (Vercel)"] -->|"/api/* rewrite + JWT + Cookie"| API["FastAPI API (Render)"]
     API -->|"SQLAlchemy + Alembic"| DB[("PostgreSQL (Neon)")]
     API -->|"HTTPS 10s timeout"| LLM["Groq LLM API"]
 ```
@@ -157,7 +157,7 @@ Full interactive OpenAPI documentation is available at `/docs`.
 | Group | Endpoints | Access |
 |---|---|---|
 | Meta / Health | `GET /`, `GET /api/v1/health` | Public |
-| Auth | `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `GET /api/v1/auth/me` | Public / Authenticated |
+| Auth | `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `POST /api/v1/auth/refresh`, `POST /api/v1/auth/logout`, `GET /api/v1/auth/me` | Public / Cookie / Authenticated |
 | Users | `GET /api/v1/users`, `PATCH /api/v1/users/{id}` | Admin |
 | Requests | `POST /api/v1/requests`, `GET /api/v1/requests`, `GET /api/v1/requests/{id}`, `PATCH /api/v1/requests/{id}` | Owner / Admin |
 | Comments & Activity | `POST /api/v1/requests/{id}/comments`, `GET /api/v1/requests/{id}/comments`, `GET /api/v1/requests/{id}/activity` | Owner / Admin |
@@ -169,20 +169,20 @@ Full interactive OpenAPI documentation is available at `/docs`.
 Key architectural choices and tradeoffs are documented in [DECISIONS.md](DECISIONS.md), including:
 - Synchronous SQLAlchemy 2.x sessions vs async sessions
 - Dedicated PostgreSQL test DB vs SQLite
-- Bearer JWTs in React memory vs `httpOnly` cookies
+- Short-lived in-memory JWTs + rotating `httpOnly` refresh cookies (via Vercel `/api/*` rewrite) vs `localStorage`
 - `pg_trgm` GIN indexes for substring search
-- Same-transaction `activity_log` writes and omitting `DELETE /requests/{id}`
+- Same-transaction `activity_log` writes, admin-only internal notes, and omitting `DELETE /requests/{id}`
 - `LLMClient` protocol abstraction and `503 AI_UNAVAILABLE` graceful degradation
+- Env-gated demo login helpers (`VITE_SHOW_DEMO_HELP`) vs committed credentials
 
 ## Known Limitations
 
 - **Free-tier cold starts:** Render web services sleep after 15 minutes of inactivity, and Neon computes scale to zero after 5 minutes.
-- **In-memory JWT storage:** Refreshing the browser tab clears React state and requires signing in again.
 - **In-process rate limiting:** Sliding-window counters live in a single server process rather than a shared distributed store.
-- **Local screenshots:** UI screenshots can be captured from the live deployment as needed.
+- **Same-origin cookie proxy:** Refresh cookies rely on Vite's `/api` proxy locally and Vercel's `/api/*` rewrite in production (`VITE_API_BASE_URL` left empty).
 
 ## What I Would Improve Next
 
 - Add Redis-backed rate limiting and dashboard summary caching for multi-instance deployments.
-- Add `httpOnly` refresh-token rotation so users stay signed in across page reloads without storing JWTs in `localStorage`.
-- Add email/webhook notifications when a request is assigned or resolved.
+- Add email/webhook notifications and SLA timers with overdue badges when tickets stay unresolved.
+- Add file attachments and knowledge-base article suggestions (linking a RAG assistant) before ticket creation.
