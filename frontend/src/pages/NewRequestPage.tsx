@@ -419,24 +419,6 @@ export function NewRequestPage() {
             )}
           </div>
 
-          <div className="flex flex-col justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 sm:flex-row sm:items-center">
-            <div className="flex items-start gap-2 text-xs leading-5 text-slate-600">
-              <SparklesIcon size={16} className="mt-0.5 shrink-0 text-indigo-600" />
-              <span>Optional AI helper suggests category, priority, and a short summary.</span>
-            </div>
-            <button
-              type="button"
-              disabled={aiState === "loading"}
-              onClick={() => void handleSuggest()}
-              className={cx(
-                "inline-flex h-8 shrink-0 items-center justify-center rounded-lg border border-indigo-200 bg-white px-3 text-xs font-semibold text-indigo-700 transition-colors hover:bg-indigo-50 disabled:cursor-not-allowed disabled:opacity-60",
-                focusRing,
-              )}
-            >
-              {aiState === "loading" ? "Suggesting..." : "Suggest"}
-            </button>
-          </div>
-
           <div className="grid gap-5 sm:grid-cols-2">
             <div>
               <label
