@@ -85,10 +85,15 @@ describe("Frontend request workflows", () => {
     await loginAndNavigate("/requests");
 
     expect(await screen.findByText("Laptop battery drains fast")).toBeInTheDocument();
-    expect(screen.getByText("Showing 1–1 of 1")).toBeInTheDocument();
+    expect(screen.getByText("#REQ1")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        (_, node) => node?.tagName === "P" && node.textContent === "Showing 1–1 of 1",
+      ),
+    ).toBeInTheDocument();
   });
 
-  it("shows empty state when no requests exist and error state on API failure", async () => {
+  it("shows empty, filtered empty, and error states", async () => {
     vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
       const url = String(input);
       if (url.endsWith("/auth/login")) {
@@ -112,10 +117,59 @@ describe("Frontend request workflows", () => {
     });
 
     const user = await loginAndNavigate("/requests");
-    expect(await screen.findByText("No requests found")).toBeInTheDocument();
+    expect(await screen.findByText("You haven't raised any requests")).toBeInTheDocument();
+
+    await user.selectOptions(screen.getByLabelText(/category/i), "network");
+    expect(await screen.findByText("No requests match your filters")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Clear filters" }));
+    expect(await screen.findByText("You haven't raised any requests")).toBeInTheDocument();
 
     await user.selectOptions(screen.getByLabelText(/status/i), "closed");
     expect(await screen.findByRole("alert")).toHaveTextContent("Backend unavailable");
+    expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
+  });
+
+  it("supports pagination next and previous controls", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = String(input);
+      if (url.endsWith("/auth/login")) {
+        return Promise.resolve(jsonResponse({ access_token: "jwt", token_type: "bearer" }));
+      }
+      if (url.endsWith("/auth/me")) {
+        return Promise.resolve(jsonResponse(SAMPLE_USER));
+      }
+      if (url.includes("/api/v1/requests") && url.includes("offset=10")) {
+        return Promise.resolve(
+          jsonResponse({
+            items: [{ ...SAMPLE_REQUEST, id: "req-11", title: "Page 2 VPN ticket" }],
+            total: 11,
+            limit: 10,
+            offset: 10,
+          }),
+        );
+      }
+      if (url.includes("/api/v1/requests")) {
+        return Promise.resolve(
+          jsonResponse({
+            items: [SAMPLE_REQUEST],
+            total: 11,
+            limit: 10,
+            offset: 0,
+          }),
+        );
+      }
+      return Promise.resolve(jsonResponse({}, 404));
+    });
+
+    const user = await loginAndNavigate("/requests");
+    expect(await screen.findByText("Laptop battery drains fast")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /next/i }));
+    expect(await screen.findByText("Page 2 VPN ticket")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /previous/i }));
+    expect(await screen.findByText("Laptop battery drains fast")).toBeInTheDocument();
   });
 
   it("validates New Request form and creates a request", async () => {
