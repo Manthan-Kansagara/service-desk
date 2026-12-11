@@ -1,5 +1,6 @@
 from app.models.activity import ActivityAction, ActivityLog
 from app.models.comment import Comment
+from app.models.refresh_token import RefreshToken
 from app.models.request import (
     RequestCategory,
     RequestPriority,
@@ -12,6 +13,7 @@ __all__ = [
     "ActivityAction",
     "ActivityLog",
     "Comment",
+    "RefreshToken",
     "RequestCategory",
     "RequestPriority",
     "RequestStatus",

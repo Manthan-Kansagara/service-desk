@@ -1,3 +1,5 @@
+import hashlib
+import secrets
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -57,3 +59,13 @@ def decode_access_token(token: str, settings: Settings) -> dict[str, Any]:
             message="Invalid or expired access token.",
         )
     return payload
+
+
+def generate_refresh_token() -> str:
+    """Create a cryptographically random opaque refresh token."""
+    return secrets.token_urlsafe(48)
+
+
+def hash_refresh_token(raw_token: str) -> str:
+    """Hash a raw refresh token with SHA-256 before storing or querying."""
+    return hashlib.sha256(raw_token.encode("utf-8")).hexdigest()

@@ -1,3 +1,4 @@
+import { StrictMode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -215,5 +216,191 @@ describe("Frontend authentication and routing", () => {
     renderApp("/does-not-exist");
 
     expect(screen.getByRole("heading", { name: /page not found/i })).toBeInTheDocument();
+  });
+
+  it("restores an existing session via /auth/refresh on page reload and redirects if refresh fails", async () => {
+    window.localStorage.setItem("service_desk_has_session", "1");
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = String(input);
+      if (url.endsWith("/api/v1/auth/refresh")) {
+        return Promise.resolve(
+          jsonResponse({ access_token: "restored-jwt", token_type: "bearer" }),
+        );
+      }
+      if (url.endsWith("/api/v1/auth/me")) {
+        return Promise.resolve(
+          jsonResponse({
+            id: "u-1",
+            email: "priya@example.com",
+            full_name: "Priya Sharma",
+            role: "user",
+            is_active: true,
+            created_at: "2026-12-11T00:00:00Z",
+            updated_at: "2026-12-11T00:00:00Z",
+          }),
+        );
+      }
+      if (url.includes("/api/v1/requests")) {
+        return Promise.resolve(jsonResponse({ items: [], total: 0, limit: 10, offset: 0 }));
+      }
+      return Promise.resolve(jsonResponse({}, 404));
+    });
+
+    renderApp("/requests");
+    expect(await screen.findByRole("heading", { name: "My Requests" })).toBeInTheDocument();
+    expect(screen.getByText("Priya Sharma")).toBeInTheDocument();
+  });
+
+  it("clears the session hint and redirects to /login when startup /auth/refresh returns 401", async () => {
+    window.localStorage.setItem("service_desk_has_session", "1");
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = String(input);
+      if (url.endsWith("/api/v1/auth/refresh")) {
+        return Promise.resolve(
+          jsonResponse(
+            {
+              error: {
+                code: "INVALID_REFRESH_TOKEN",
+                message: "Refresh token is invalid or expired.",
+                details: null,
+              },
+            },
+            401,
+          ),
+        );
+      }
+      return Promise.resolve(jsonResponse({}, 404));
+    });
+
+    renderApp("/requests");
+    expect(
+      await screen.findByRole("heading", { name: /sign in to service desk/i }),
+    ).toBeInTheDocument();
+    expect(window.localStorage.getItem("service_desk_has_session")).toBeNull();
+  });
+
+  it("silently refreshes an expired access token on 401 and retries the request", async () => {
+    let meCalls = 0;
+    let requestCalls = 0;
+    let refreshCalls = 0;
+    let logoutCalled = false;
+
+    vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
+      const url = String(input);
+      const authHeader = (init?.headers as Record<string, string> | undefined)?.Authorization;
+
+      if (url.endsWith("/api/v1/auth/login")) {
+        return Promise.resolve(jsonResponse({ access_token: "expired-jwt", token_type: "bearer" }));
+      }
+      if (url.endsWith("/api/v1/auth/me")) {
+        meCalls += 1;
+        return Promise.resolve(
+          jsonResponse({
+            id: "u-1",
+            email: "priya@example.com",
+            full_name: "Priya Sharma",
+            role: "user",
+            is_active: true,
+            created_at: "2026-12-11T00:00:00Z",
+            updated_at: "2026-12-11T00:00:00Z",
+          }),
+        );
+      }
+      if (url.endsWith("/api/v1/auth/refresh")) {
+        refreshCalls += 1;
+        return Promise.resolve(jsonResponse({ access_token: "fresh-jwt", token_type: "bearer" }));
+      }
+      if (url.endsWith("/api/v1/auth/logout")) {
+        logoutCalled = true;
+        return new Promise<Response>((resolve) => resolve(new Response(null, { status: 204 })));
+      }
+      if (url.includes("/api/v1/requests")) {
+        requestCalls += 1;
+        if (authHeader === "Bearer expired-jwt") {
+          return Promise.resolve(
+            jsonResponse(
+              { error: { code: "INVALID_TOKEN", message: "Expired", details: null } },
+              401,
+            ),
+          );
+        }
+        if (authHeader === "Bearer fresh-jwt") {
+          return Promise.resolve(jsonResponse({ items: [], total: 0, limit: 10, offset: 0 }));
+        }
+      }
+      return Promise.resolve(jsonResponse({}, 404));
+    });
+
+    const user = userEvent.setup();
+    renderApp("/login");
+
+    await user.type(screen.getByLabelText(/email/i), "priya@example.com");
+    await user.type(screen.getByLabelText(/password/i), "UserDemoPassword123!");
+    await user.click(screen.getByRole("button", { name: /sign in/i }));
+
+    expect(await screen.findByText(/you haven't raised any requests/i)).toBeInTheDocument();
+    expect(meCalls).toBe(1);
+    expect(refreshCalls).toBe(1);
+    expect(requestCalls).toBe(2);
+
+    await user.click(screen.getByRole("button", { name: /priya sharma/i }));
+    await user.click(screen.getByRole("button", { name: /sign out/i }));
+    await waitFor(() => {
+      expect(logoutCalled).toBe(true);
+    });
+    expect(window.localStorage.getItem("service_desk_has_session")).toBeNull();
+  });
+
+  it("deduplicates startup /auth/refresh across React StrictMode double mounts", async () => {
+    window.localStorage.setItem("service_desk_has_session", "1");
+    let refreshCalls = 0;
+
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = String(input);
+      if (url.endsWith("/api/v1/auth/refresh")) {
+        refreshCalls += 1;
+        return Promise.resolve(
+          jsonResponse({ access_token: "restored-jwt", token_type: "bearer" }),
+        );
+      }
+      if (url.endsWith("/api/v1/auth/me")) {
+        return Promise.resolve(
+          jsonResponse({
+            id: "u-1",
+            email: "priya@example.com",
+            full_name: "Priya Sharma",
+            role: "user",
+            is_active: true,
+            created_at: "2026-12-11T00:00:00Z",
+            updated_at: "2026-12-11T00:00:00Z",
+          }),
+        );
+      }
+      if (url.includes("/api/v1/requests")) {
+        return Promise.resolve(jsonResponse({ items: [], total: 0, limit: 10, offset: 0 }));
+      }
+      return Promise.resolve(jsonResponse({}, 404));
+    });
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+
+    render(
+      <StrictMode>
+        <QueryClientProvider client={queryClient}>
+          <ToastProvider>
+            <AuthProvider>
+              <MemoryRouter initialEntries={["/requests"]}>
+                <AppRoutes />
+              </MemoryRouter>
+            </AuthProvider>
+          </ToastProvider>
+        </QueryClientProvider>
+      </StrictMode>,
+    );
+
+    expect(await screen.findByRole("heading", { name: "My Requests" })).toBeInTheDocument();
+    expect(refreshCalls).toBe(1);
   });
 });

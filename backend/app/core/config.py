@@ -22,6 +22,9 @@ class Settings(BaseSettings):
     jwt_secret: str = "dev-only-insecure-secret-change-in-production-32bytes"
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 30
+    refresh_token_expire_days: int = 7
+    refresh_cookie_name: str = "refresh_token"
+    refresh_cookie_secure: bool | None = None
     llm_provider: str = "groq"
     llm_model: str = "openai/gpt-oss-20b"
     llm_base_url: str = "https://api.groq.com/openai/v1"
@@ -31,12 +34,20 @@ class Settings(BaseSettings):
     ai_suggest_window_seconds: int = 60
     auth_rate_limit_max_requests: int = 10
     auth_rate_limit_window_seconds: int = 60
+    refresh_rate_limit_max_requests: int = 60
+    refresh_rate_limit_window_seconds: int = 60
     max_request_body_bytes: int = 65536
     cors_origins: str = "http://localhost:5173"
 
     @property
     def cors_origins_list(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+
+    @property
+    def effective_cookie_secure(self) -> bool:
+        if self.refresh_cookie_secure is not None:
+            return self.refresh_cookie_secure
+        return self.app_env.lower() == "production"
 
 
 def validate_startup_settings(settings: Settings) -> None:

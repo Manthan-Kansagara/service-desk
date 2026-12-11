@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 import app.models  # noqa: F401
 from app.api.ai import ai_suggest_limiter
-from app.api.auth import auth_rate_limiter
+from app.api.auth import auth_rate_limiter, refresh_rate_limiter
 from app.core.config import Settings
 from app.core.security import create_access_token, hash_password
 from app.db.base import Base
@@ -49,9 +49,11 @@ def test_engine() -> Generator[Engine, None, None]:
 @pytest.fixture(autouse=True)
 def reset_rate_limiters() -> Generator[None, None, None]:
     auth_rate_limiter.reset()
+    refresh_rate_limiter.reset()
     ai_suggest_limiter.reset()
     yield
     auth_rate_limiter.reset()
+    refresh_rate_limiter.reset()
     ai_suggest_limiter.reset()
 
 

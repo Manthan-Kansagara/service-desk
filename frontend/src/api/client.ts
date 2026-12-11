@@ -3,6 +3,30 @@ import type { ApiErrorEnvelope } from "./types";
 const rawBaseUrl = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
 const API_BASE_URL = rawBaseUrl.replace(/\/$/, "");
 
+type RefreshHandler = () => Promise<string | null>;
+
+let activeRefreshHandler: RefreshHandler | null = null;
+let inFlightRefreshPromise: Promise<string | null> | null = null;
+
+export function registerRefreshHandler(handler: RefreshHandler | null): void {
+  activeRefreshHandler = handler;
+  if (!handler) {
+    inFlightRefreshPromise = null;
+  }
+}
+
+async function refreshAccessTokenOnce(): Promise<string | null> {
+  if (!activeRefreshHandler) {
+    return null;
+  }
+  if (!inFlightRefreshPromise) {
+    inFlightRefreshPromise = activeRefreshHandler().finally(() => {
+      inFlightRefreshPromise = null;
+    });
+  }
+  return inFlightRefreshPromise;
+}
+
 export class ApiError extends Error {
   status: number;
   code: string;
@@ -22,10 +46,27 @@ export interface RequestOptions {
   body?: unknown;
   token?: string | null;
   onUnauthorized?: () => void;
+  retryOnUnauthorized?: boolean;
+}
+
+function shouldAttemptSilentRefresh(
+  path: string,
+  token: string | null | undefined,
+  retryOnUnauthorized: boolean,
+): boolean {
+  if (!token || !retryOnUnauthorized || !activeRefreshHandler) {
+    return false;
+  }
+  return (
+    !path.startsWith("/api/v1/auth/login") &&
+    !path.startsWith("/api/v1/auth/register") &&
+    !path.startsWith("/api/v1/auth/refresh") &&
+    !path.startsWith("/api/v1/auth/logout")
+  );
 }
 
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const { method = "GET", body, token, onUnauthorized } = options;
+  const { method = "GET", body, token, onUnauthorized, retryOnUnauthorized = true } = options;
   const headers: Record<string, string> = {};
 
   if (body !== undefined) {
@@ -40,6 +81,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     response = await fetch(`${API_BASE_URL}${path}`, {
       method,
       headers,
+      credentials: "include",
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
   } catch {
@@ -52,6 +94,17 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
 
   if (response.status === 204) {
     return undefined as T;
+  }
+
+  if (response.status === 401 && shouldAttemptSilentRefresh(path, token, retryOnUnauthorized)) {
+    const refreshedToken = await refreshAccessTokenOnce();
+    if (refreshedToken) {
+      return apiRequest<T>(path, {
+        ...options,
+        token: refreshedToken,
+        retryOnUnauthorized: false,
+      });
+    }
   }
 
   let parsed: unknown = null;

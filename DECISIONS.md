@@ -24,11 +24,11 @@
 - **Alternatives considered:** `bcrypt` directly, or `python-jose`.
 - **Tradeoff:** `argon2-cffi` compiles/bundles a native C extension, slightly increasing package size.
 
-## 5. Bearer JWT Access Tokens (In-Memory on Frontend)
-- **Decision:** Return short-lived JWT access tokens (`30` min) from `POST /api/v1/auth/login` and send them in the `Authorization: Bearer <token>` header, stored in memory in the React frontend (never `localStorage` or URLs).
-- **Why:** Works cleanly across separate frontend/backend origins in production (Vercel + Render/Railway) without third-party cookie / CSRF complications, and works directly with OpenAPI `/docs`.
-- **Alternatives considered:** `httpOnly` cookie sessions with CSRF protection, or `in-memory + refresh token` cookie flow.
-- **Tradeoff:** Because the token lives in React memory rather than `localStorage`, a full browser page refresh requires logging in again unless a refresh-token endpoint is added later.
+## 5. In-Memory JWT Access Tokens + Rotating `httpOnly` Refresh Cookie
+- **Decision:** Return short-lived JWT access tokens (`30` min) from `POST /api/v1/auth/login` and send them in `Authorization: Bearer <token>` from React memory (never `localStorage` or URLs), paired with an opaque rotating `httpOnly` `refresh_token` cookie (SHA-256 hashed in PostgreSQL `refresh_tokens`) used by `POST /api/v1/auth/refresh` and revoked on `POST /api/v1/auth/logout`. Production API requests route through Vercel's `/api/*` rewrite in `frontend/vercel.json` so cookies stay same-origin.
+- **Why:** Keeps JavaScript unable to read long-lived credentials (XSS protection), preserves sessions across full page refreshes via silent `/auth/refresh` rotation, detects refresh-token reuse by revoking active tokens for that user, and avoids third-party cookie restrictions between Vercel and Render.
+- **Alternatives considered:** Storing JWTs in `localStorage`, or returning only short-lived JWTs with no refresh flow (requiring re-login on every reload).
+- **Tradeoff:** Requires a `refresh_tokens` table in Postgres and routing browser API traffic through Vercel rewrites (or a shared parent domain) in production.
 
 ## 6. `users.email` Unique Index and Lowercase Constraint
 - **Decision:** Store `users.email` normalized to lowercase, enforce `email = lower(email)` with a `CHECK` constraint, and create a unique index (`ix_users_email`).
