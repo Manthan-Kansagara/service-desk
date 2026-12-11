@@ -11,10 +11,10 @@ export function cx(...classes: Array<string | false | null | undefined>): string
 }
 
 export const focusRing =
-  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2 focus-visible:ring-offset-white";
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-indigo-400 dark:focus-visible:ring-offset-slate-900";
 
 export const selectClass =
-  "w-full appearance-none rounded-lg border border-slate-300 bg-white py-1.5 pl-2.5 pr-8 text-sm text-slate-900 shadow-sm transition-colors hover:border-slate-400 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:border-indigo-600";
+  "w-full appearance-none rounded-lg border border-slate-300 bg-white py-1.5 pl-2.5 pr-8 text-sm text-slate-900 shadow-sm transition-colors hover:border-slate-400 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:border-indigo-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:border-slate-600 dark:focus-visible:border-indigo-400 dark:focus-visible:ring-indigo-400";
 
 export const CATEGORY_LABEL: Record<RequestCategory, string> = {
   hardware: "Hardware",
@@ -46,7 +46,7 @@ export const STATUS_BAR: Record<RequestStatus, string> = {
 };
 
 export const PRIORITY_BAR: Record<RequestPriority, string> = {
-  low: "bg-slate-300",
+  low: "bg-slate-300 dark:bg-slate-600",
   medium: "bg-blue-500",
   high: "bg-orange-500",
   urgent: "bg-red-600",

@@ -144,10 +144,12 @@ export function RequestListBoard({
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-balance text-2xl font-semibold tracking-tight text-slate-900 sm:text-[28px] sm:leading-9">
+          <h1 className="text-balance text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100 sm:text-[28px] sm:leading-9">
             {title}
           </h1>
-          <p className="mt-1 text-pretty text-sm leading-relaxed text-slate-600">{subtitle}</p>
+          <p className="mt-1 text-pretty text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+            {subtitle}
+          </p>
         </div>
         <Link
           to="/requests/new"
@@ -174,8 +176,8 @@ export function RequestListBoard({
                 className={cx(
                   "rounded-lg px-3 py-1.5 text-sm font-medium transition-colors",
                   active
-                    ? "bg-indigo-50 text-indigo-700 ring-1 ring-inset ring-indigo-200"
-                    : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900",
+                    ? "bg-indigo-50 text-indigo-700 ring-1 ring-inset ring-indigo-200 dark:bg-indigo-950/70 dark:text-indigo-300 dark:ring-indigo-800/80"
+                    : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white",
                   focusRing,
                 )}
               >
@@ -196,9 +198,9 @@ export function RequestListBoard({
       <section
         aria-label={title}
         aria-busy={isLoading}
-        className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm shadow-slate-900/[0.03]"
+        className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm shadow-slate-900/[0.03] dark:border-slate-800 dark:bg-slate-900 dark:shadow-black/30"
       >
-        <div className="hidden items-center gap-6 border-b border-slate-200 bg-slate-50/60 py-2 pl-5 pr-5 text-xs font-medium text-slate-500 md:flex">
+        <div className="hidden items-center gap-6 border-b border-slate-200 bg-slate-50/60 py-2 pl-5 pr-5 text-xs font-medium text-slate-500 dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-400 md:flex">
           <span className="flex-1">Request</span>
           <span>Status · Priority · Category</span>
           {showAssigneeFilter && <span className="hidden w-40 lg:block">Assignee</span>}
@@ -227,7 +229,7 @@ export function RequestListBoard({
                   type="button"
                   onClick={handleClearFilters}
                   className={cx(
-                    "rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-800 shadow-sm transition-colors hover:bg-slate-50",
+                    "rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-800 shadow-sm transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700",
                     focusRing,
                   )}
                 >
@@ -262,7 +264,7 @@ export function RequestListBoard({
 
         {!isLoading && !isError && items.length > 0 && (
           <>
-            <ul className="divide-y divide-slate-100">
+            <ul className="divide-y divide-slate-100 dark:divide-slate-800">
               {items.map((request) => {
                 const assigneeName = request.assigned_to
                   ? (adminNameById.get(request.assigned_to) ?? "Assigned")

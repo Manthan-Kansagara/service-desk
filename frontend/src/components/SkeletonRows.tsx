@@ -1,7 +1,9 @@
 import { cx } from "../lib/requestOptions";
 
 function Bone({ className }: { className?: string }) {
-  return <div className={cx("animate-pulse rounded bg-slate-200/70", className)} />;
+  return (
+    <div className={cx("animate-pulse rounded bg-slate-200/70 dark:bg-slate-800", className)} />
+  );
 }
 
 export function SkeletonRows({
@@ -14,7 +16,7 @@ export function SkeletonRows({
   return (
     <div role="status" aria-live="polite">
       <span className="sr-only">Loading requests...</span>
-      <ul aria-hidden="true" className="divide-y divide-slate-100">
+      <ul aria-hidden="true" className="divide-y divide-slate-100 dark:divide-slate-800">
         {Array.from({ length: count }).map((_, i) => (
           <li key={i} className="flex items-start gap-4 py-4 pl-5 pr-4 sm:pr-5">
             <div className="min-w-0 flex-1">

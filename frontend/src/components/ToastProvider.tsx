@@ -15,9 +15,11 @@ interface ToastContextValue {
 const ToastContext = createContext<ToastContextValue | null>(null);
 
 const TOAST_STYLES: Record<ToastType, string> = {
-  success: "border-emerald-300 bg-emerald-50 text-emerald-900",
-  error: "border-rose-300 bg-rose-50 text-rose-900",
-  info: "border-sky-300 bg-sky-50 text-sky-900",
+  success:
+    "border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/90 dark:text-emerald-200",
+  error:
+    "border-rose-300 bg-rose-50 text-rose-900 dark:border-rose-800 dark:bg-rose-950/90 dark:text-rose-200",
+  info: "border-sky-300 bg-sky-50 text-sky-900 dark:border-sky-800 dark:bg-sky-950/90 dark:text-sky-200",
 };
 
 export function ToastProvider({ children }: { children: ReactNode }) {

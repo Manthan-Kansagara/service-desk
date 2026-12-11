@@ -39,7 +39,7 @@ export interface RequestsToolbarProps {
 type FilterKey = "status" | "priority" | "category" | "assignedTo";
 
 const controlBase =
-  "h-9 w-full rounded-lg border border-slate-300 bg-white text-sm text-slate-900 shadow-sm transition-colors hover:border-slate-400 focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-600/20";
+  "h-9 w-full rounded-lg border border-slate-300 bg-white text-sm text-slate-900 shadow-sm transition-colors hover:border-slate-400 focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-600/20 dark:border-slate-700 dark:bg-slate-950/70 dark:text-slate-100 dark:hover:border-slate-600 dark:focus:border-indigo-400 dark:focus:ring-indigo-400/20";
 
 function Select({
   label,
@@ -57,7 +57,7 @@ function Select({
   const id = useId();
   return (
     <div className={cx("flex min-w-0 flex-col gap-1", className)}>
-      <label htmlFor={id} className="text-xs font-medium text-slate-600">
+      <label htmlFor={id} className="text-xs font-medium text-slate-600 dark:text-slate-400">
         {label}
       </label>
       <div className="relative">
@@ -71,7 +71,7 @@ function Select({
         </select>
         <ChevronDownIcon
           size={14}
-          className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500"
+          className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400"
         />
       </div>
     </div>
@@ -180,17 +180,20 @@ export function RequestsToolbar({
   );
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm shadow-slate-900/[0.03] sm:p-4">
+    <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm shadow-slate-900/[0.03] dark:border-slate-800 dark:bg-slate-900 dark:shadow-black/30 sm:p-4">
       <div className="flex flex-col gap-3 xl:flex-row xl:items-end">
         <div className="flex items-end gap-2 xl:w-64 xl:shrink-0">
           <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <label htmlFor={searchId} className="text-xs font-medium text-slate-600">
+            <label
+              htmlFor={searchId}
+              className="text-xs font-medium text-slate-600 dark:text-slate-400"
+            >
               Search
             </label>
             <div className="relative">
               <SearchIcon
                 size={15}
-                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500"
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400"
               />
               <input
                 id={searchId}
@@ -198,7 +201,10 @@ export function RequestsToolbar({
                 value={filters.search}
                 onChange={(e) => set("search", e.target.value)}
                 placeholder="Title or description..."
-                className={cx(controlBase, "pl-9 pr-3 placeholder:text-slate-500")}
+                className={cx(
+                  controlBase,
+                  "pl-9 pr-3 placeholder:text-slate-500 dark:placeholder:text-slate-500",
+                )}
               />
             </div>
           </div>
@@ -211,8 +217,8 @@ export function RequestsToolbar({
             className={cx(
               "inline-flex h-9 shrink-0 items-center gap-2 rounded-lg border px-3 text-sm font-medium shadow-sm transition-colors xl:hidden",
               panelOpen || activeCount > 0
-                ? "border-indigo-200 bg-indigo-50 text-indigo-700"
-                : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50",
+                ? "border-indigo-200 bg-indigo-50 text-indigo-700 dark:border-indigo-800/80 dark:bg-indigo-950/70 dark:text-indigo-300"
+                : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700",
               focusRing,
             )}
           >
@@ -230,7 +236,7 @@ export function RequestsToolbar({
         <div
           id={panelId}
           className={cx(
-            "grid-cols-1 gap-3 border-t border-slate-100 pt-3 sm:grid-cols-2 xl:grid xl:flex-1 xl:border-0 xl:pt-0",
+            "grid-cols-1 gap-3 border-t border-slate-100 pt-3 dark:border-slate-800 sm:grid-cols-2 xl:grid xl:flex-1 xl:border-0 xl:pt-0",
             showAssigneeFilter ? "xl:grid-cols-5" : "xl:grid-cols-4",
             panelOpen ? "grid" : "hidden",
           )}
@@ -250,12 +256,12 @@ export function RequestsToolbar({
                 type="button"
                 onClick={() => set(chip.key, "")}
                 className={cx(
-                  "inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 py-1 pl-2.5 pr-1.5 text-xs font-medium text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-100",
+                  "inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 py-1 pl-2.5 pr-1.5 text-xs font-medium text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-slate-600 dark:hover:bg-slate-700",
                   focusRing,
                 )}
               >
                 {chip.label}
-                <XIcon size={12} className="text-slate-500" />
+                <XIcon size={12} className="text-slate-500 dark:text-slate-400" />
                 <span className="sr-only">Remove filter</span>
               </button>
             </li>
@@ -273,7 +279,7 @@ export function RequestsToolbar({
                 })
               }
               className={cx(
-                "rounded px-1.5 py-1 text-xs font-medium text-indigo-700 hover:underline",
+                "rounded px-1.5 py-1 text-xs font-medium text-indigo-700 hover:underline dark:text-indigo-400",
                 focusRing,
               )}
             >

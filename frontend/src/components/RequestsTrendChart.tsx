@@ -24,14 +24,17 @@ export function RequestsTrendChart({
   return (
     <section
       aria-labelledby={headingId}
-      className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5"
+      className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 dark:shadow-black/30 sm:p-5"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h2 id={headingId} className="text-sm font-semibold text-slate-900">
+        <h2 id={headingId} className="text-sm font-semibold text-slate-900 dark:text-slate-100">
           {title}
         </h2>
-        <p className="text-xs text-slate-500">
-          <span className="font-medium tabular-nums text-slate-900">{total}</span> total · UTC
+        <p className="text-xs text-slate-500 dark:text-slate-400">
+          <span className="font-medium tabular-nums text-slate-900 dark:text-slate-100">
+            {total}
+          </span>{" "}
+          total · UTC
         </p>
       </div>
 
@@ -39,16 +42,16 @@ export function RequestsTrendChart({
       <div className="-mx-4 mt-2 overflow-x-auto px-4 sm:-mx-5 sm:px-5">
         <div className="relative min-w-[36rem] pt-12">
           <div
-            className="pointer-events-none absolute inset-x-0 top-12 border-t border-dashed border-slate-200"
+            className="pointer-events-none absolute inset-x-0 top-12 border-t border-dashed border-slate-200 dark:border-slate-700"
             aria-hidden="true"
           >
-            <span className="absolute -top-2.5 right-0 bg-white pl-1.5 text-[11px] tabular-nums text-slate-400">
+            <span className="absolute -top-2.5 right-0 bg-white pl-1.5 text-[11px] tabular-nums text-slate-400 dark:bg-slate-900 dark:text-slate-500">
               {max}
             </span>
           </div>
 
           <ol
-            className="flex items-end gap-1.5 border-b border-slate-300"
+            className="flex items-end gap-1.5 border-b border-slate-300 dark:border-slate-700"
             style={{ height: PLOT_HEIGHT }}
           >
             {data.map((d, i) => {
@@ -68,16 +71,16 @@ export function RequestsTrendChart({
                   <span
                     tabIndex={0}
                     aria-label={label}
-                    className="flex h-full w-full cursor-default items-end justify-center rounded-t-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600"
+                    className="flex h-full w-full cursor-default items-end justify-center rounded-t-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 dark:focus-visible:ring-indigo-400"
                   >
                     <span
                       className={cx(
                         "w-full max-w-7 rounded-t-[3px] transition-colors",
                         d.count === 0
-                          ? "bg-slate-200"
+                          ? "bg-slate-200 dark:bg-slate-800"
                           : isToday
-                            ? "bg-indigo-600"
-                            : "bg-indigo-200 group-hover:bg-indigo-300 group-focus-within:bg-indigo-300",
+                            ? "bg-indigo-600 dark:bg-indigo-500"
+                            : "bg-indigo-200 group-hover:bg-indigo-300 group-focus-within:bg-indigo-300 dark:bg-indigo-500/35 dark:group-hover:bg-indigo-500/55 dark:group-focus-within:bg-indigo-500/55",
                       )}
                       style={{ height }}
                       aria-hidden="true"
@@ -85,7 +88,7 @@ export function RequestsTrendChart({
                   </span>
                   <span
                     className={cx(
-                      "pointer-events-none absolute z-10 whitespace-nowrap rounded-md bg-slate-900 px-2 py-1 text-xs text-white opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus-within:opacity-100",
+                      "pointer-events-none absolute z-10 whitespace-nowrap rounded-md bg-slate-900 px-2 py-1 text-xs text-white opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 dark:border dark:border-slate-700 dark:bg-slate-800",
                       i === 0
                         ? "left-0"
                         : i === data.length - 1
@@ -111,7 +114,9 @@ export function RequestsTrendChart({
                   key={d.date}
                   className={cx(
                     "flex-1 text-center text-[11px] tabular-nums",
-                    isToday ? "font-semibold text-indigo-700" : "text-slate-500",
+                    isToday
+                      ? "font-semibold text-indigo-700 dark:text-indigo-400"
+                      : "text-slate-500 dark:text-slate-400",
                   )}
                 >
                   {isToday ? "Today" : utcDayLabel(d.date, { day: "numeric" })}

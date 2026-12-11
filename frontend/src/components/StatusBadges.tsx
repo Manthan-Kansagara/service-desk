@@ -3,17 +3,31 @@ import { CATEGORY_LABEL, PRIORITY_LABEL, STATUS_LABEL, cx } from "../lib/request
 import { AppWindowIcon, KeyIcon, LaptopIcon, TagIcon, WifiIcon } from "./icons";
 
 const STATUS_STYLES: Record<RequestStatus, { pill: string; dot: string }> = {
-  open: { pill: "bg-sky-50 text-sky-800 ring-sky-200", dot: "bg-sky-500" },
-  in_progress: { pill: "bg-amber-50 text-amber-800 ring-amber-200", dot: "bg-amber-500" },
-  resolved: { pill: "bg-emerald-50 text-emerald-800 ring-emerald-200", dot: "bg-emerald-500" },
-  closed: { pill: "bg-slate-100 text-slate-700 ring-slate-200", dot: "bg-slate-400" },
+  open: {
+    pill: "bg-sky-50 text-sky-800 ring-sky-200 dark:bg-sky-950/60 dark:text-sky-300 dark:ring-sky-800/80",
+    dot: "bg-sky-500 dark:bg-sky-400",
+  },
+  in_progress: {
+    pill: "bg-amber-50 text-amber-800 ring-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:ring-amber-800/80",
+    dot: "bg-amber-500 dark:bg-amber-400",
+  },
+  resolved: {
+    pill: "bg-emerald-50 text-emerald-800 ring-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:ring-emerald-800/80",
+    dot: "bg-emerald-500 dark:bg-emerald-400",
+  },
+  closed: {
+    pill: "bg-slate-100 text-slate-700 ring-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700",
+    dot: "bg-slate-400 dark:bg-slate-500",
+  },
 };
 
 const PRIORITY_STYLES: Record<RequestPriority, string> = {
-  low: "bg-slate-100 text-slate-700 ring-slate-200",
-  medium: "bg-blue-50 text-blue-800 ring-blue-200",
-  high: "bg-orange-50 text-orange-800 ring-orange-200",
-  urgent: "bg-red-100 text-red-800 ring-red-300 font-semibold",
+  low: "bg-slate-100 text-slate-700 ring-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700",
+  medium:
+    "bg-blue-50 text-blue-800 ring-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:ring-blue-800/80",
+  high: "bg-orange-50 text-orange-800 ring-orange-200 dark:bg-orange-950/60 dark:text-orange-300 dark:ring-orange-800/80",
+  urgent:
+    "bg-red-100 text-red-800 ring-red-300 font-semibold dark:bg-red-950/70 dark:text-red-300 dark:ring-red-800/80",
 };
 
 const PRIORITY_LEVEL: Record<RequestPriority, number> = {
@@ -111,11 +125,11 @@ export function CategoryTag({
   return (
     <span
       className={cx(
-        "inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-xs text-slate-600",
+        "inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-xs text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300",
         className,
       )}
     >
-      <CategoryIcon category={category} size={12} className="text-slate-500" />
+      <CategoryIcon category={category} size={12} className="text-slate-500 dark:text-slate-400" />
       {CATEGORY_LABEL[category]}
     </span>
   );

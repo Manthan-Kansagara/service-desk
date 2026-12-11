@@ -64,7 +64,7 @@ export function ReplyBox({
       {visibleError && (
         <div
           role="alert"
-          className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800"
+          className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-900/70 dark:bg-red-950/60 dark:text-red-300"
         >
           {visibleError}
         </div>
@@ -79,10 +79,10 @@ export function ReplyBox({
         />
         <div
           className={cx(
-            "min-w-0 flex-1 rounded-lg border bg-white shadow-sm transition-colors focus-within:ring-2",
+            "min-w-0 flex-1 rounded-lg border bg-white shadow-sm transition-colors focus-within:ring-2 dark:bg-slate-900",
             isInternal
-              ? "border-amber-300 bg-amber-50/25 focus-within:border-amber-500 focus-within:ring-amber-500/20"
-              : "border-slate-300 focus-within:border-indigo-600 focus-within:ring-indigo-600/20",
+              ? "border-amber-300 bg-amber-50/25 focus-within:border-amber-500 focus-within:ring-amber-500/20 dark:border-amber-700/80 dark:bg-amber-950/25"
+              : "border-slate-300 focus-within:border-indigo-600 focus-within:ring-indigo-600/20 dark:border-slate-700 dark:focus-within:border-indigo-400 dark:focus-within:ring-indigo-400/20",
           )}
         >
           <label htmlFor={fieldId} className="sr-only">
@@ -103,14 +103,14 @@ export function ReplyBox({
               isInternal ? "Write an internal note (visible to admins only)..." : "Write a reply..."
             }
             aria-describedby={hintId}
-            className="block w-full resize-y rounded-t-lg bg-transparent px-3.5 py-2.5 text-sm leading-relaxed text-slate-900 placeholder:text-slate-400 focus:outline-none disabled:cursor-not-allowed"
+            className="block w-full resize-y rounded-t-lg bg-transparent px-3.5 py-2.5 text-sm leading-relaxed text-slate-900 placeholder:text-slate-400 focus:outline-none disabled:cursor-not-allowed dark:text-slate-100 dark:placeholder:text-slate-500"
           />
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-2 py-2 pl-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-2 py-2 pl-3.5 dark:border-slate-800">
             <div className="flex flex-wrap items-center gap-4">
               {isAdmin && (
                 <label
                   htmlFor={internalToggleId}
-                  className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-700 select-none"
+                  className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-700 select-none dark:text-slate-300"
                 >
                   <input
                     id={internalToggleId}
@@ -118,12 +118,12 @@ export function ReplyBox({
                     checked={isInternal}
                     disabled={disabled || submitting}
                     onChange={(e) => setIsInternal(e.target.checked)}
-                    className="size-4 rounded border-slate-300 text-amber-600 focus:ring-amber-500"
+                    className="size-4 rounded border-slate-300 text-amber-600 focus:ring-amber-500 dark:border-slate-600 dark:bg-slate-800"
                   />
                   <span>Internal note (admins only)</span>
                 </label>
               )}
-              <p id={hintId} className="text-xs text-slate-500">
+              <p id={hintId} className="text-xs text-slate-500 dark:text-slate-400">
                 <span className="hidden sm:inline">
                   <kbd className="font-sans">Ctrl</kbd> + <kbd className="font-sans">Enter</kbd> to
                   send
@@ -134,7 +134,7 @@ export function ReplyBox({
               type="submit"
               disabled={!canSend}
               className={cx(
-                "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium text-white shadow-sm transition-colors disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500 disabled:shadow-none",
+                "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium text-white shadow-sm transition-colors disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500 disabled:shadow-none dark:disabled:bg-slate-800 dark:disabled:text-slate-500",
                 isInternal
                   ? "bg-amber-600 hover:bg-amber-700"
                   : "bg-indigo-600 hover:bg-indigo-700",

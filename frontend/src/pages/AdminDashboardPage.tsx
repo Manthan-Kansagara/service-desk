@@ -27,7 +27,7 @@ const CATEGORY_ORDER: RequestCategory[] = ["hardware", "software", "access", "ne
 
 const PRIORITY_FILL: Record<RequestPriority, string> = {
   ...PRIORITY_BAR,
-  low: "bg-slate-400",
+  low: "bg-slate-400 dark:bg-slate-500",
 };
 
 function DashboardSkeleton() {
@@ -37,19 +37,22 @@ function DashboardSkeleton() {
         {Array.from({ length: 4 }, (_, i) => (
           <div
             key={i}
-            className="h-28 animate-pulse rounded-xl border border-slate-200 bg-white p-5"
+            className="h-28 animate-pulse rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"
           >
-            <div className="h-3 w-24 rounded bg-slate-200" />
-            <div className="mt-4 h-7 w-16 rounded bg-slate-200" />
+            <div className="h-3 w-24 rounded bg-slate-200 dark:bg-slate-800" />
+            <div className="mt-4 h-7 w-16 rounded bg-slate-200 dark:bg-slate-800" />
           </div>
         ))}
       </div>
       <div className="grid grid-cols-1 gap-4 @3xl:grid-cols-3">
         {Array.from({ length: 3 }, (_, i) => (
-          <div key={i} className="h-56 animate-pulse rounded-xl border border-slate-200 bg-white" />
+          <div
+            key={i}
+            className="h-56 animate-pulse rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900"
+          />
         ))}
       </div>
-      <div className="h-64 animate-pulse rounded-xl border border-slate-200 bg-white" />
+      <div className="h-64 animate-pulse rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900" />
     </div>
   );
 }
@@ -77,8 +80,14 @@ function DashboardContent({ stats }: { stats: DashboardStatsResponse }) {
     key: category,
     label: CATEGORY_LABEL[category],
     count: stats.by_category[category] ?? 0,
-    barClass: "bg-slate-600",
-    icon: <CategoryIcon category={category} size={14} className="shrink-0 text-slate-500" />,
+    barClass: "bg-slate-600 dark:bg-slate-400",
+    icon: (
+      <CategoryIcon
+        category={category}
+        size={14}
+        className="shrink-0 text-slate-500 dark:text-slate-400"
+      />
+    ),
   }));
 
   return (
@@ -131,10 +140,10 @@ export function AdminDashboardPage() {
   return (
     <div className="@container flex min-w-0 flex-col gap-6">
       <header className="flex flex-col gap-1">
-        <h1 className="text-balance text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">
+        <h1 className="text-balance text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100 sm:text-3xl">
           Dashboard
         </h1>
-        <p className="text-pretty text-sm leading-relaxed text-slate-600">
+        <p className="text-pretty text-sm leading-relaxed text-slate-600 dark:text-slate-400">
           Request volume, resolution speed and how the queue breaks down.
         </p>
       </header>
@@ -142,7 +151,7 @@ export function AdminDashboardPage() {
       {statsQuery.isLoading && <DashboardSkeleton />}
 
       {statsQuery.isError && (
-        <div className="rounded-xl border border-slate-200 bg-white shadow-sm">
+        <div className="rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
           <ErrorState
             title="Couldn't load dashboard"
             description={

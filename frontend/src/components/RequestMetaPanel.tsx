@@ -45,10 +45,10 @@ function Row({
 }) {
   return (
     <div className="grid grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-3 py-2">
-      <dt className="text-sm text-slate-500">
+      <dt className="text-sm text-slate-500 dark:text-slate-400">
         {htmlFor ? <label htmlFor={htmlFor}>{label}</label> : label}
       </dt>
-      <dd className="min-w-0 text-sm text-slate-900">{children}</dd>
+      <dd className="min-w-0 text-sm text-slate-900 dark:text-slate-100">{children}</dd>
     </div>
   );
 }
@@ -83,19 +83,19 @@ function Select({
       </select>
       <ChevronDownIcon
         size={14}
-        className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500"
+        className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400"
       />
     </div>
   );
 }
 
 function DateValue({ iso }: { iso: string | null }) {
-  if (!iso) return <span className="text-slate-400">—</span>;
+  if (!iso) return <span className="text-slate-400 dark:text-slate-500">—</span>;
   const fullTimestamp = formatDateTime(iso);
   return (
     <time dateTime={iso} title={fullTimestamp} className="flex flex-col leading-snug">
       <span>{fullTimestamp}</span>
-      <span className="text-xs text-slate-500">{relativeTime(iso)}</span>
+      <span className="text-xs text-slate-500 dark:text-slate-400">{relativeTime(iso)}</span>
     </time>
   );
 }
@@ -126,13 +126,13 @@ export function RequestMetaPanel({
       {error && (
         <div
           role="alert"
-          className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800"
+          className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800 dark:border-red-900/70 dark:bg-red-950/60 dark:text-red-300"
         >
           {error}
         </div>
       )}
 
-      <dl className="flex flex-col divide-y divide-slate-100">
+      <dl className="flex flex-col divide-y divide-slate-100 dark:divide-slate-800">
         <Row label="Status" htmlFor={editable ? ids.status : undefined}>
           {editable ? (
             <Select
@@ -194,7 +194,7 @@ export function RequestMetaPanel({
                   disabled={updating}
                   onClick={() => update({ assigned_to: currentUserId })}
                   className={cx(
-                    "rounded text-xs font-medium text-indigo-700 hover:text-indigo-800 disabled:cursor-not-allowed disabled:opacity-60",
+                    "rounded text-xs font-medium text-indigo-700 hover:text-indigo-800 disabled:cursor-not-allowed disabled:opacity-60 dark:text-indigo-400 dark:hover:text-indigo-300",
                     focusRing,
                   )}
                 >
@@ -205,7 +205,9 @@ export function RequestMetaPanel({
           ) : (
             <span className="flex min-w-0 items-center gap-2">
               <Avatar name={resolvedAdminName} size="xs" decorative />
-              <span className={resolvedAdminName ? "truncate" : "text-slate-500"}>
+              <span
+                className={resolvedAdminName ? "truncate" : "text-slate-500 dark:text-slate-400"}
+              >
                 {resolvedAdminName ?? "Unassigned"}
               </span>
             </span>

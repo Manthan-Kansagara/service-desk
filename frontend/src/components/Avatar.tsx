@@ -23,8 +23,8 @@ export function Avatar({ name, size = "sm", className, decorative = false }: Ava
       className={cx(
         "inline-flex shrink-0 select-none items-center justify-center rounded-full font-semibold",
         name
-          ? "bg-indigo-50 text-indigo-700 ring-1 ring-inset ring-indigo-200"
-          : "border border-dashed border-slate-300 bg-white text-slate-400",
+          ? "bg-indigo-50 text-indigo-700 ring-1 ring-inset ring-indigo-200 dark:bg-indigo-950/70 dark:text-indigo-300 dark:ring-indigo-800/80"
+          : "border border-dashed border-slate-300 bg-white text-slate-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-500",
         SIZES[size],
         className,
       )}

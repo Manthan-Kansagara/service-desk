@@ -27,11 +27,11 @@ function SidebarCard({ title, children }: { title: string; children: ReactNode }
   return (
     <section
       aria-labelledby={headingId}
-      className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+      className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 dark:shadow-black/30"
     >
       <h2
         id={headingId}
-        className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500"
+        className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400"
       >
         {title}
       </h2>
@@ -49,16 +49,16 @@ function DetailSkeleton() {
     >
       <div className="flex flex-col gap-5">
         <div className="space-y-3">
-          <div className="h-3 w-20 animate-pulse rounded bg-slate-200" />
-          <div className="h-8 w-2/3 animate-pulse rounded bg-slate-200" />
-          <div className="h-5 w-48 animate-pulse rounded bg-slate-200" />
+          <div className="h-3 w-20 animate-pulse rounded bg-slate-200 dark:bg-slate-800" />
+          <div className="h-8 w-2/3 animate-pulse rounded bg-slate-200 dark:bg-slate-800" />
+          <div className="h-5 w-48 animate-pulse rounded bg-slate-200 dark:bg-slate-800" />
         </div>
-        <div className="h-32 animate-pulse rounded-xl border border-slate-200 bg-white" />
-        <div className="h-44 animate-pulse rounded-xl border border-slate-200 bg-white" />
+        <div className="h-32 animate-pulse rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900" />
+        <div className="h-44 animate-pulse rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900" />
       </div>
       <div className="flex flex-col gap-4">
-        <div className="h-64 animate-pulse rounded-xl border border-slate-200 bg-white" />
-        <div className="h-48 animate-pulse rounded-xl border border-slate-200 bg-white" />
+        <div className="h-64 animate-pulse rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900" />
+        <div className="h-48 animate-pulse rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900" />
       </div>
     </div>
   );
@@ -89,7 +89,7 @@ export function RequestDetailPage() {
         <Link
           to={backHref}
           className={cx(
-            "inline-flex w-fit items-center gap-1.5 rounded-md text-sm font-medium text-slate-600 transition-colors hover:text-slate-900",
+            "inline-flex w-fit items-center gap-1.5 rounded-md text-sm font-medium text-slate-600 transition-colors hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100",
             focusRing,
           )}
         >
@@ -111,14 +111,14 @@ export function RequestDetailPage() {
         <Link
           to={backHref}
           className={cx(
-            "inline-flex w-fit items-center gap-1.5 rounded-md text-sm font-medium text-slate-600 transition-colors hover:text-slate-900",
+            "inline-flex w-fit items-center gap-1.5 rounded-md text-sm font-medium text-slate-600 transition-colors hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100",
             focusRing,
           )}
         >
           <ArrowLeftIcon size={14} />
           {backLabel}
         </Link>
-        <div className="rounded-xl border border-slate-200 bg-white shadow-sm">
+        <div className="rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
           <ErrorState
             title="Couldn't load request"
             description={message}
@@ -178,7 +178,7 @@ export function RequestDetailPage() {
       <Link
         to={backHref}
         className={cx(
-          "inline-flex w-fit items-center gap-1.5 rounded-md text-sm font-medium text-slate-600 transition-colors hover:text-slate-900",
+          "inline-flex w-fit items-center gap-1.5 rounded-md text-sm font-medium text-slate-600 transition-colors hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100",
           focusRing,
         )}
       >
@@ -189,9 +189,11 @@ export function RequestDetailPage() {
       <div className="grid grid-cols-1 items-start gap-6 @3xl:grid-cols-[minmax(0,1fr)_19rem] @5xl:grid-cols-[minmax(0,1fr)_21rem]">
         <div className="flex min-w-0 flex-col gap-6">
           <header className="flex flex-col gap-3">
-            <p className="font-mono text-xs text-slate-500">{shortId(req.id)}</p>
+            <p className="font-mono text-xs text-slate-500 dark:text-slate-400">
+              {shortId(req.id)}
+            </p>
             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-              <h1 className="text-balance break-words text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">
+              <h1 className="text-balance break-words text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100 sm:text-3xl">
                 {req.title}
               </h1>
               {canOwnerClose && (
@@ -211,11 +213,11 @@ export function RequestDetailPage() {
             <div className="flex flex-wrap items-center gap-2">
               <StatusBadge status={req.status} />
               <PriorityBadge priority={req.priority} />
-              <span className="text-sm text-slate-500">
+              <span className="text-sm text-slate-500 dark:text-slate-400">
                 Opened{" "}
                 {isOwner ? (
                   <>
-                    by <span className="text-slate-700">you</span>{" "}
+                    by <span className="text-slate-700 dark:text-slate-200">you</span>{" "}
                   </>
                 ) : null}
                 <time dateTime={req.created_at} title={createdFull}>
@@ -227,10 +229,10 @@ export function RequestDetailPage() {
 
           <section
             aria-label="Description"
-            className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5"
+            className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-5"
           >
             <h2 className="sr-only">Description</h2>
-            <p className="whitespace-pre-wrap break-words text-pretty text-sm leading-relaxed text-slate-800 sm:text-base sm:leading-relaxed">
+            <p className="whitespace-pre-wrap break-words text-pretty text-sm leading-relaxed text-slate-800 dark:text-slate-200 sm:text-base sm:leading-relaxed">
               {req.description}
             </p>
           </section>
@@ -238,19 +240,19 @@ export function RequestDetailPage() {
           <section aria-labelledby={commentsHeadingId} className="flex flex-col gap-4">
             <h2
               id={commentsHeadingId}
-              className="flex items-center gap-2 text-base font-semibold text-slate-900"
+              className="flex items-center gap-2 text-base font-semibold text-slate-900 dark:text-slate-100"
             >
               Comments
-              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium tabular-nums text-slate-600">
+              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium tabular-nums text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                 {comments.length}
               </span>
             </h2>
 
             {commentsQuery.isLoading && (
-              <p className="text-sm text-slate-500">Loading comments...</p>
+              <p className="text-sm text-slate-500 dark:text-slate-400">Loading comments...</p>
             )}
             {commentsQuery.isError && (
-              <p role="alert" className="text-sm text-red-700">
+              <p role="alert" className="text-sm text-red-700 dark:text-red-400">
                 Unable to load comments.
               </p>
             )}
@@ -259,7 +261,7 @@ export function RequestDetailPage() {
             )}
 
             {closed ? (
-              <p className="rounded-lg bg-slate-100 px-4 py-3 text-sm text-slate-600">
+              <p className="rounded-lg bg-slate-100 px-4 py-3 text-sm text-slate-600 dark:bg-slate-800/80 dark:text-slate-300">
                 This request is closed.{" "}
                 {isAdmin
                   ? "Reopen it to continue the conversation."
@@ -297,10 +299,10 @@ export function RequestDetailPage() {
           <SidebarCard title="Activity">
             <div className="pt-2">
               {activityQuery.isLoading && (
-                <p className="text-sm text-slate-500">Loading activity...</p>
+                <p className="text-sm text-slate-500 dark:text-slate-400">Loading activity...</p>
               )}
               {activityQuery.isError && (
-                <p role="alert" className="text-sm text-red-700">
+                <p role="alert" className="text-sm text-red-700 dark:text-red-400">
                   Unable to load activity.
                 </p>
               )}

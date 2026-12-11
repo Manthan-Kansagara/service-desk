@@ -1,6 +1,6 @@
 import { StrictMode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
@@ -404,9 +404,11 @@ describe("Frontend authentication and routing", () => {
     expect(refreshCalls).toBe(1);
   });
 
-  it("hides quick demo access by default and signs in when VITE_SHOW_DEMO_HELP is enabled", async () => {
+  it("hides quick demo access when disabled and signs in when VITE_SHOW_DEMO_HELP is enabled", async () => {
+    vi.stubEnv("VITE_SHOW_DEMO_HELP", "false");
     renderApp("/login");
     expect(screen.queryByRole("region", { name: /quick demo access/i })).not.toBeInTheDocument();
+    cleanup();
 
     vi.stubEnv("VITE_SHOW_DEMO_HELP", "true");
     vi.stubEnv("VITE_DEMO_USER_EMAIL", "demo-user@example.com");

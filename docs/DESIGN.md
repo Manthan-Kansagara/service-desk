@@ -79,6 +79,12 @@ This document defines the visual tokens, layout structure, and component convent
 
 ## Layout & Accessibility
 
-- **App Shell:** Fixed `w-60` left sidebar on desktop (`lg:`), collapsible focus-trapped slide-over drawer on mobile/tablet, sticky `h-14` top header with account dropdown (`UserMenu`), and `max-w-6xl` main content area (`px-4 py-6 sm:px-6 sm:py-8 lg:px-8`).
+- **App Shell:** Fixed `w-60` left sidebar on desktop (`lg:`), collapsible focus-trapped slide-over drawer on mobile/tablet, sticky `h-14` top header with theme toggle (`ThemeToggle`) and account dropdown (`UserMenu`), and `max-w-6xl` main content area (`px-4 py-6 sm:px-6 sm:py-8 lg:px-8`).
 - **Keyboard & Screen Readers:** Include a `#main-content` skip link, `aria-current="page"` on active navigation links, `inert` + `aria-hidden` on closed mobile drawers, `Escape` dismissal for menus/drawers, `role="alert"` on error panels, and `aria-live="polite"` on loading and pagination summaries.
 - **Icons:** Use lightweight inline SVGs (`src/components/icons.tsx`) rather than external icon packages.
+
+## Night Mode & Ambient Canvas
+
+- **Class-Based Theme Variant:** Tailwind v4 uses `@custom-variant dark (&:where(.dark, .dark *));` in `frontend/src/index.css`, toggled on `<html>` via `useTheme` (defaulting to `prefers-color-scheme: dark`, persisted under `localStorage` key `service_desk_theme`, and applied pre-render in `index.html` to prevent light-mode flash).
+- **Dark Surfaces & Borders:** Canvas `dark:bg-slate-950`, primary cards/sidebar/header `dark:bg-slate-900` (`dark:bg-slate-900/85` on sticky header), input wells `dark:bg-slate-950/70`, borders `dark:border-slate-800` / `dark:border-slate-700`, and subtle top radial indigo glow (`dark:bg-[radial-gradient(ellipse_at_top,rgba(99,102,241,0.16),transparent_60%)]`).
+- **Dark Text & Badges:** Primary text `dark:text-slate-100` / `dark:text-white`, muted labels `dark:text-slate-400`, and low-glare translucent badge fills (`dark:bg-*-950/60 dark:text-*-300 dark:ring-*-800/80`).
