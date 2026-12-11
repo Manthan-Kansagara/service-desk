@@ -92,3 +92,9 @@
 - **Why:** Free-tier web hosts like Render do not run a separate paid pre-deploy release job, so running idempotent migrations at container boot ensures schema updates apply automatically on deploy. Splitting static frontend (Vercel), container API (Render), and serverless Postgres (Neon) avoids 30-day database expiry and keeps cold starts fast on the UI.
 - **Alternatives considered:** Running migrations manually from a laptop before deploy, or hosting frontend + backend + Postgres on one VPS.
 - **Tradeoff:** If the app later scales to multiple backend replicas booting simultaneously, migrations should move to a dedicated single-run release job so two containers do not race on `alembic upgrade`.
+
+## 16. Env-Gated Demo Login Helpers (`VITE_SHOW_DEMO_HELP`)
+- **Decision:** Keep the login form completely credential-free in source code and render one-click demo buttons only when `VITE_SHOW_DEMO_HELP=true` and `VITE_DEMO_*` environment variables are explicitly supplied at build time.
+- **Why:** Prevents hardcoding passwords or admin credentials in version control while letting a live portfolio demo offer convenient one-click access (and allowing public deployments to omit `VITE_DEMO_ADMIN_*` if read-only/standard access is preferred).
+- **Alternatives considered:** Embedding demo credentials directly in `LoginPage.tsx`, or adding unauthenticated guest endpoints.
+- **Tradeoff:** Vite bundles `VITE_*` variables into the client build when enabled, so demo accounts configured via these flags must strictly use throwaway seeded demo passwords and sample data.

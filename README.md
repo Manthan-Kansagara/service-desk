@@ -103,6 +103,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the request sequence diagra
 | `JWT_SECRET` | Yes (prod) | Dev placeholder | 32+ char HS256 signing key |
 | `JWT_ALGORITHM` | No | `HS256` | JWT signing algorithm |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | No | `30` | Access token lifetime |
+| `REFRESH_TOKEN_EXPIRE_DAYS` | No | `7` | Refresh cookie lifetime in days |
 | `LLM_PROVIDER` | No | `groq` | Configured LLM provider name |
 | `LLM_MODEL` | No | `openai/gpt-oss-20b` | Model identifier |
 | `LLM_BASE_URL` | No | `https://api.groq.com/openai/v1` | OpenAI-compatible API base URL |
@@ -112,6 +113,8 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the request sequence diagra
 | `AI_SUGGEST_WINDOW_SECONDS` | No | `60` | AI suggest rate-limit window |
 | `AUTH_RATE_LIMIT_MAX_REQUESTS` | No | `10` | Per-IP login/register burst limit |
 | `AUTH_RATE_LIMIT_WINDOW_SECONDS` | No | `60` | Auth rate-limit window |
+| `REFRESH_RATE_LIMIT_MAX_REQUESTS` | No | `60` | Per-IP refresh token burst limit |
+| `REFRESH_RATE_LIMIT_WINDOW_SECONDS` | No | `60` | Refresh rate-limit window |
 | `MAX_REQUEST_BODY_BYTES` | No | `65536` | Max request payload size (`413` above limit) |
 | `CORS_ORIGINS` | Yes (prod) | `http://localhost:5173,http://127.0.0.1:5173` | Comma-separated allowed browser origins |
 
@@ -119,7 +122,12 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the request sequence diagra
 
 | Variable | Required | Dev Default | Purpose |
 |---|---|---|---|
-| `VITE_API_BASE_URL` | Yes (prod) | Empty (uses Vite `/api` proxy) | Backend API origin in production |
+| `VITE_API_BASE_URL` | Optional | Empty (uses Vite `/api` proxy / Vercel `/api/*` rewrite) | Set only if bypassing the same-origin `/api` proxy |
+| `VITE_SHOW_DEMO_HELP` | No | `false` | Set to `true` to show optional demo sign-in buttons on `/login` |
+| `VITE_DEMO_USER_EMAIL` | Optional | Empty | Seeded demo standard-user email shown when `VITE_SHOW_DEMO_HELP=true` |
+| `VITE_DEMO_USER_PASSWORD` | Optional | Empty | Seeded demo standard-user password |
+| `VITE_DEMO_ADMIN_EMAIL` | Optional | Empty | Seeded demo admin email shown when `VITE_SHOW_DEMO_HELP=true` |
+| `VITE_DEMO_ADMIN_PASSWORD` | Optional | Empty | Seeded demo admin password |
 
 ## Running Tests & Quality Checks
 

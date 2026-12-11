@@ -403,4 +403,64 @@ describe("Frontend authentication and routing", () => {
     expect(await screen.findByRole("heading", { name: "My Requests" })).toBeInTheDocument();
     expect(refreshCalls).toBe(1);
   });
+
+  it("hides quick demo access by default and signs in when VITE_SHOW_DEMO_HELP is enabled", async () => {
+    renderApp("/login");
+    expect(screen.queryByRole("region", { name: /quick demo access/i })).not.toBeInTheDocument();
+
+    vi.stubEnv("VITE_SHOW_DEMO_HELP", "true");
+    vi.stubEnv("VITE_DEMO_USER_EMAIL", "demo-user@example.com");
+    vi.stubEnv("VITE_DEMO_USER_PASSWORD", "UserDemoPass123!");
+    vi.stubEnv("VITE_DEMO_ADMIN_EMAIL", "demo-admin@example.com");
+    vi.stubEnv("VITE_DEMO_ADMIN_PASSWORD", "AdminDemoPass123!");
+
+    vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
+      const url = String(input);
+      if (url.endsWith("/api/v1/auth/login")) {
+        const body = JSON.parse(String(init?.body ?? "{}")) as { email?: string };
+        return Promise.resolve(
+          jsonResponse({
+            access_token: body.email === "demo-admin@example.com" ? "admin-jwt" : "user-jwt",
+            token_type: "bearer",
+          }),
+        );
+      }
+      if (url.endsWith("/api/v1/auth/me")) {
+        const auth = (init?.headers as Record<string, string> | undefined)?.Authorization;
+        const isAdminToken = auth === "Bearer admin-jwt";
+        return Promise.resolve(
+          jsonResponse({
+            id: isAdminToken ? "a-1" : "u-1",
+            email: isAdminToken ? "demo-admin@example.com" : "demo-user@example.com",
+            full_name: isAdminToken ? "Alex Admin" : "Priya Sharma",
+            role: isAdminToken ? "admin" : "user",
+            is_active: true,
+            created_at: "2026-12-11T00:00:00Z",
+            updated_at: "2026-12-11T00:00:00Z",
+          }),
+        );
+      }
+      if (url.endsWith("/api/v1/auth/logout")) {
+        return Promise.resolve(new Response(null, { status: 204 }));
+      }
+      if (url.includes("/api/v1/requests")) {
+        return Promise.resolve(jsonResponse({ items: [], total: 0, limit: 10, offset: 0 }));
+      }
+      return Promise.resolve(jsonResponse({}, 404));
+    });
+
+    const user = userEvent.setup();
+    renderApp("/login");
+
+    expect(screen.getByRole("region", { name: /quick demo access/i })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /demo user/i }));
+    expect(await screen.findByRole("heading", { name: "My Requests" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /priya sharma/i }));
+    await user.click(screen.getByRole("button", { name: /sign out/i }));
+    expect(await screen.findByRole("button", { name: /demo admin/i })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /demo admin/i }));
+    expect(await screen.findByRole("link", { name: "Dashboard" })).toBeInTheDocument();
+  });
 });

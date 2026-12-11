@@ -6,6 +6,7 @@ import { AuthBrandPanel } from "../components/AuthBrandPanel";
 import { useToast } from "../components/ToastProvider";
 import { AlertIcon, EyeIcon, EyeOffIcon, LoaderIcon } from "../components/icons";
 import { useAuth } from "../hooks/useAuth";
+import { getDemoAccountOptions, type DemoAccountOption } from "../lib/demoAuth";
 import { cx, focusRing } from "../lib/requestOptions";
 
 const inputClass =
@@ -22,6 +23,9 @@ export function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [activeDemoId, setActiveDemoId] = useState<DemoAccountOption["id"] | null>(null);
+
+  const demoOptions = getDemoAccountOptions();
 
   const fromPath =
     (location.state as { from?: { pathname?: string } } | null)?.from?.pathname ?? "/requests";
@@ -29,6 +33,25 @@ export function LoginPage() {
   if (isAuthenticated) {
     return <Navigate to={fromPath} replace />;
   }
+
+  const signInWithCredentials = async (targetEmail: string, targetPassword: string) => {
+    setErrorMessage(null);
+    setIsSubmitting(true);
+    try {
+      const signedInUser = await login({ email: targetEmail, password: targetPassword });
+      showToast("success", `Welcome back, ${signedInUser.full_name}.`);
+      navigate(fromPath, { replace: true });
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setErrorMessage(err.message);
+      } else {
+        setErrorMessage("Unable to sign in right now. Please try again.");
+      }
+    } finally {
+      setIsSubmitting(false);
+      setActiveDemoId(null);
+    }
+  };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -44,20 +67,14 @@ export function LoginPage() {
       return;
     }
 
-    setIsSubmitting(true);
-    try {
-      const signedInUser = await login({ email: trimmedEmail, password });
-      showToast("success", `Welcome back, ${signedInUser.full_name}.`);
-      navigate(fromPath, { replace: true });
-    } catch (err) {
-      if (err instanceof ApiError) {
-        setErrorMessage(err.message);
-      } else {
-        setErrorMessage("Unable to sign in right now. Please try again.");
-      }
-    } finally {
-      setIsSubmitting(false);
-    }
+    await signInWithCredentials(trimmedEmail, password);
+  };
+
+  const handleDemoSignIn = async (option: DemoAccountOption) => {
+    setEmail(option.email);
+    setPassword(option.password);
+    setActiveDemoId(option.id);
+    await signInWithCredentials(option.email, option.password);
   };
 
   return (
@@ -165,6 +182,44 @@ export function LoginPage() {
               )}
             </button>
           </form>
+
+          {demoOptions.length > 0 && (
+            <section
+              aria-label="Quick demo access"
+              className="mt-6 rounded-xl border border-slate-200 bg-slate-50/80 p-4"
+            >
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+                Quick demo access
+              </p>
+              <p className="mt-1 text-xs text-slate-500">
+                Sign in with a seeded account configured for this demo environment.
+              </p>
+              <div
+                className={cx(
+                  "mt-3 grid gap-2.5",
+                  demoOptions.length > 1 ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1",
+                )}
+              >
+                {demoOptions.map((option) => (
+                  <button
+                    key={option.id}
+                    type="button"
+                    disabled={isSubmitting}
+                    onClick={() => void handleDemoSignIn(option)}
+                    className={cx(
+                      "flex flex-col items-start rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-left shadow-sm transition-colors hover:border-indigo-300 hover:bg-indigo-50/40 disabled:cursor-not-allowed disabled:opacity-60",
+                      focusRing,
+                    )}
+                  >
+                    <span className="text-sm font-semibold text-slate-900">
+                      {activeDemoId === option.id ? "Signing in..." : option.label}
+                    </span>
+                    <span className="text-xs text-slate-500">{option.roleLabel}</span>
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
 
           <p className="mt-8 text-center text-sm text-slate-600">
             New to Service Desk?{" "}
