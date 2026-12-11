@@ -40,39 +40,81 @@ describe("Frontend authentication and routing", () => {
     expect(screen.getByRole("heading", { name: /sign in to service desk/i })).toBeInTheDocument();
   });
 
-  it("shows validation error when login form has invalid email", async () => {
+  it("shows validation errors when login form has invalid email or missing password", async () => {
     const user = userEvent.setup();
     renderApp("/login");
 
     await user.type(screen.getByLabelText(/email/i), "not-an-email");
     await user.click(screen.getByRole("button", { name: /sign in/i }));
-
     expect(screen.getByRole("alert")).toHaveTextContent(/valid email/i);
+
+    await user.clear(screen.getByLabelText(/email/i));
+    await user.type(screen.getByLabelText(/email/i), "priya@example.com");
+    await user.click(screen.getByRole("button", { name: /sign in/i }));
+    expect(screen.getByRole("alert")).toHaveTextContent(/enter your password/i);
   });
 
-  it("displays server error message when login fails with 401", async () => {
-    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
-      jsonResponse(
-        {
-          error: {
-            code: "INVALID_CREDENTIALS",
-            message: "Invalid email or password.",
-            details: null,
-          },
-        },
-        401,
-      ),
+  it("toggles password visibility on login and register pages", async () => {
+    const user = userEvent.setup();
+    renderApp("/login");
+
+    const loginPassword = screen.getByLabelText(/^password$/i);
+    expect(loginPassword).toHaveAttribute("type", "password");
+
+    await user.click(screen.getByRole("button", { name: /show password/i }));
+    expect(loginPassword).toHaveAttribute("type", "text");
+    expect(screen.getByRole("button", { name: /hide password/i })).toHaveAttribute(
+      "aria-pressed",
+      "true",
     );
+
+    await user.click(screen.getByRole("link", { name: /create an account/i }));
+    const registerPassword = screen.getByLabelText(/^password$/i);
+    expect(registerPassword).toHaveAttribute("type", "password");
+    await user.click(screen.getByRole("button", { name: /show password/i }));
+    expect(registerPassword).toHaveAttribute("type", "text");
+  });
+
+  it("displays server error message when login fails with 401 or 403", async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        jsonResponse(
+          {
+            error: {
+              code: "INVALID_CREDENTIALS",
+              message: "Invalid email or password.",
+              details: null,
+            },
+          },
+          401,
+        ),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse(
+          {
+            error: {
+              code: "USER_INACTIVE",
+              message: "User account is deactivated.",
+              details: null,
+            },
+          },
+          403,
+        ),
+      );
 
     const user = userEvent.setup();
     renderApp("/login");
 
     await user.type(screen.getByLabelText(/email/i), "priya@example.com");
-    await user.type(screen.getByLabelText(/password/i), "WrongPassword123!");
+    await user.type(screen.getByLabelText(/^password$/i), "WrongPassword123!");
     await user.click(screen.getByRole("button", { name: /sign in/i }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Invalid email or password.");
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByRole("button", { name: /sign in/i }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("User account is deactivated.");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it("logs in a regular user, hides admin links, and logs out", async () => {

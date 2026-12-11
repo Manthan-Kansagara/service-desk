@@ -2,8 +2,14 @@ import { useState, type FormEvent } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 
 import { ApiError } from "../api/client";
+import { AuthBrandPanel } from "../components/AuthBrandPanel";
 import { useToast } from "../components/ToastProvider";
+import { AlertIcon, EyeIcon, EyeOffIcon, LoaderIcon } from "../components/icons";
 import { useAuth } from "../hooks/useAuth";
+import { cx, focusRing } from "../lib/requestOptions";
+
+const inputClass =
+  "block h-12 w-full rounded-xl border border-slate-300 bg-white px-4 text-[15px] text-slate-900 placeholder:text-slate-400 transition-colors hover:border-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-4 focus:ring-indigo-500/15";
 
 export function LoginPage() {
   const { isAuthenticated, login } = useAuth();
@@ -13,6 +19,7 @@ export function LoginPage() {
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -54,71 +61,125 @@ export function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-8">
-      <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-        <h1 className="text-2xl font-bold text-slate-900">Sign in to Service Desk</h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Track support requests and updates in one place.
-        </p>
+    <div className="flex min-h-dvh flex-col bg-slate-50 lg:flex-row">
+      <AuthBrandPanel />
 
-        {errorMessage && (
-          <div
-            role="alert"
-            className="mt-4 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800"
-          >
-            {errorMessage}
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit} className="mt-6 space-y-4" noValidate>
-          <div>
-            <label htmlFor="login-email" className="block text-sm font-medium text-slate-700">
-              Email
-            </label>
-            <input
-              id="login-email"
-              type="email"
-              autoComplete="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="priya@example.com"
-              className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
-              required
-            />
+      <main className="flex flex-1 items-center justify-center px-4 py-8 sm:px-8 lg:px-12 lg:py-16">
+        <div className="w-full max-w-[480px] rounded-2xl border border-slate-200 bg-white p-6 shadow-sm shadow-slate-900/5 sm:p-10">
+          <div className="mb-8">
+            <p className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-indigo-600 lg:hidden">
+              Service Desk
+            </p>
+            <h1 className="text-3xl font-semibold tracking-tight text-slate-950 sm:text-4xl">
+              Sign in to Service Desk
+            </h1>
+            <p className="mt-2.5 text-[15px] leading-6 text-slate-600">
+              Track support requests and updates in one place.
+            </p>
           </div>
 
-          <div>
-            <label htmlFor="login-password" className="block text-sm font-medium text-slate-700">
-              Password
-            </label>
-            <input
-              id="login-password"
-              type="password"
-              autoComplete="current-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Enter your password"
-              className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
-              required
-            />
-          </div>
+          {errorMessage && (
+            <div
+              role="alert"
+              className="mb-6 flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3.5 text-sm leading-5 text-red-800"
+            >
+              <AlertIcon size={18} className="mt-0.5 shrink-0" />
+              <span>{errorMessage}</span>
+            </div>
+          )}
 
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="w-full rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {isSubmitting ? "Signing in..." : "Sign in"}
-          </button>
-        </form>
+          <form onSubmit={(e) => void handleSubmit(e)} className="space-y-5" noValidate>
+            <div>
+              <label
+                htmlFor="login-email"
+                className="mb-2 block text-sm font-semibold text-slate-800"
+              >
+                Email address
+              </label>
+              <input
+                id="login-email"
+                name="email"
+                type="email"
+                autoComplete="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="you@example.com"
+                className={inputClass}
+                required
+              />
+            </div>
 
-        <p className="mt-6 text-center text-sm text-slate-600">
-          Need an account?{" "}
-          <Link to="/register" className="font-semibold text-slate-900 underline">
-            Create one
-          </Link>
-        </p>
-      </div>
+            <div>
+              <div className="mb-2 flex items-center justify-between gap-4">
+                <label
+                  htmlFor="login-password"
+                  className="block text-sm font-semibold text-slate-800"
+                >
+                  Password
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((current) => !current)}
+                  aria-pressed={showPassword}
+                  className={cx(
+                    "rounded text-xs font-semibold text-indigo-700 transition-colors hover:text-indigo-900",
+                    focusRing,
+                  )}
+                >
+                  {showPassword ? "Hide password" : "Show password"}
+                </button>
+              </div>
+              <div className="relative">
+                <input
+                  id="login-password"
+                  name="password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Enter your password"
+                  className={cx(inputClass, "pr-12")}
+                  required
+                />
+                <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-slate-400">
+                  {showPassword ? <EyeIcon size={18} /> : <EyeOffIcon size={18} />}
+                </span>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className={cx(
+                "mt-2 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 text-[15px] font-semibold text-white shadow-sm transition-colors hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-65",
+                focusRing,
+              )}
+            >
+              {isSubmitting ? (
+                <>
+                  <LoaderIcon size={16} className="animate-spin" />
+                  Signing in...
+                </>
+              ) : (
+                "Sign in"
+              )}
+            </button>
+          </form>
+
+          <p className="mt-8 text-center text-sm text-slate-600">
+            New to Service Desk?{" "}
+            <Link
+              to="/register"
+              className={cx(
+                "rounded font-semibold text-indigo-700 underline decoration-indigo-300 underline-offset-4 transition-colors hover:text-indigo-900 hover:decoration-indigo-700",
+                focusRing,
+              )}
+            >
+              Create an account
+            </Link>
+          </p>
+        </div>
+      </main>
     </div>
   );
 }

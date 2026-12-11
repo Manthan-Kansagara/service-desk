@@ -50,6 +50,12 @@ This document defines the visual tokens, layout structure, and component convent
 - **Reply Composer (`ReplyBox`):** Embedded toolbar inside bordered textarea (`maxLength=2000`), `Ctrl/Cmd + Enter` shortcut, loading spinner while posting, and `role="alert"` error banner preserving user draft on failure.
 - **Activity Timeline (`ActivityTimeline`):** Vertical `1px bg-slate-200` connector line with `11px` circular markers (`border-slate-300` for past events, `border-indigo-600` for the final marker) and human-readable event descriptions formatted from `details`.
 
+## Authentication Pages (`LoginPage`, `RegisterPage`, `AuthBrandPanel`)
+
+- **Split-Screen Layout:** On desktop (`lg:`), a 40% left brand panel (`AuthBrandPanel`, gradient `from-[#294bd8] via-[#315ce9] to-[#1580c8]`) pairs with a 60% right `bg-slate-50` stage housing a clean white form card (`rounded-2xl border border-slate-200 bg-white shadow-sm`). On mobile/tablet, the brand panel stacks compactly above the form.
+- **Auth Inputs & Toggle:** Tall `h-12` (`48px`) rounded-xl inputs (`border-slate-300 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15`), paired with a `"Show password"` / `"Hide password"` (`aria-pressed`) toggle and an inline eye icon.
+- **Primary Auth CTA & Links:** High-contrast dark submit button (`bg-slate-900 hover:bg-slate-800 text-white rounded-xl h-12 font-semibold`) and `indigo-700` underlined `<Link>` switches between `/login` and `/register`. Never include hardcoded or pre-filled demo credentials.
+
 ## Typography & Spacing
 
 - Font stack: Tailwind default sans-serif (`ui-sans-serif, system-ui, sans-serif`) with `antialiased`; monospace (`font-mono`) for request IDs (`#XXXXXX`).
