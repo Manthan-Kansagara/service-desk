@@ -148,7 +148,7 @@ export function formatActivityText(entry: ActivityItem): string {
     case "created":
       return "created this request";
     case "commented":
-      return "added a comment";
+      return details.is_internal === true ? "added an internal note" : "added a comment";
     case "status_changed":
       return `changed status from ${String(details.old ?? "?")} to ${String(details.new ?? "?")}`;
     case "priority_changed":

@@ -1,11 +1,11 @@
 import uuid
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import func, not_, select
 from sqlalchemy.orm import Session, joinedload
 
 from app.models.activity import ActivityAction, ActivityLog
-from app.models.user import User
+from app.models.user import User, UserRole
 from app.services.request_service import get_request_for_user
 
 
@@ -39,19 +39,16 @@ def list_activity(
     """List chronological activity entries for a request after checking access."""
     get_request_for_user(db, request_id=request_id, current_user=current_user)
 
-    total = (
-        db.scalar(
-            select(func.count())
-            .select_from(ActivityLog)
-            .where(ActivityLog.request_id == request_id)
-        )
-        or 0
-    )
+    filters = [ActivityLog.request_id == request_id]
+    if current_user.role != UserRole.ADMIN:
+        filters.append(not_(ActivityLog.details.contains({"is_internal": True})))
+
+    total = db.scalar(select(func.count()).select_from(ActivityLog).where(*filters)) or 0
     items = list(
         db.scalars(
             select(ActivityLog)
             .options(joinedload(ActivityLog.actor))
-            .where(ActivityLog.request_id == request_id)
+            .where(*filters)
             .order_by(ActivityLog.created_at.asc(), ActivityLog.id.asc())
             .limit(limit)
             .offset(offset)

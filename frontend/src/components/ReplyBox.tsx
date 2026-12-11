@@ -7,7 +7,7 @@ import { LoaderIcon, SendIcon } from "./icons";
 
 export interface ReplyBoxProps {
   currentUser: UserResponse;
-  onSubmit: (body: string) => Promise<void>;
+  onSubmit: (body: string, isInternal: boolean) => Promise<void>;
   submitting?: boolean;
   error?: string | null;
   disabled?: boolean;
@@ -23,10 +23,13 @@ export function ReplyBox({
   maxLength = 2000,
 }: ReplyBoxProps) {
   const [draft, setDraft] = useState("");
+  const [isInternal, setIsInternal] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
   const fieldId = useId();
   const hintId = useId();
+  const internalToggleId = useId();
 
+  const isAdmin = currentUser.role === "admin";
   const trimmed = draft.trim();
   const canSend = trimmed.length > 0 && !submitting && !disabled;
   const visibleError = validationError ?? error;
@@ -41,8 +44,9 @@ export function ReplyBox({
 
     setValidationError(null);
     try {
-      await onSubmit(trimmed);
+      await onSubmit(trimmed, isAdmin ? isInternal : false);
       setDraft("");
+      setIsInternal(false);
     } catch {
       // Keep the draft intact so the user can retry without retyping.
     }
@@ -73,7 +77,14 @@ export function ReplyBox({
           decorative
           className="hidden sm:inline-flex"
         />
-        <div className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white shadow-sm transition-colors focus-within:border-indigo-600 focus-within:ring-2 focus-within:ring-indigo-600/20">
+        <div
+          className={cx(
+            "min-w-0 flex-1 rounded-lg border bg-white shadow-sm transition-colors focus-within:ring-2",
+            isInternal
+              ? "border-amber-300 bg-amber-50/25 focus-within:border-amber-500 focus-within:ring-amber-500/20"
+              : "border-slate-300 focus-within:border-indigo-600 focus-within:ring-indigo-600/20",
+          )}
+        >
           <label htmlFor={fieldId} className="sr-only">
             Add a comment
           </label>
@@ -88,22 +99,45 @@ export function ReplyBox({
             rows={3}
             maxLength={maxLength}
             disabled={disabled || submitting}
-            placeholder="Write a reply..."
+            placeholder={
+              isInternal ? "Write an internal note (visible to admins only)..." : "Write a reply..."
+            }
             aria-describedby={hintId}
             className="block w-full resize-y rounded-t-lg bg-transparent px-3.5 py-2.5 text-sm leading-relaxed text-slate-900 placeholder:text-slate-400 focus:outline-none disabled:cursor-not-allowed"
           />
-          <div className="flex items-center justify-between gap-3 border-t border-slate-100 px-2 py-2 pl-3.5">
-            <p id={hintId} className="text-xs text-slate-500">
-              <span className="hidden sm:inline">
-                <kbd className="font-sans">Ctrl</kbd> + <kbd className="font-sans">Enter</kbd> to
-                send
-              </span>
-            </p>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-2 py-2 pl-3.5">
+            <div className="flex flex-wrap items-center gap-4">
+              {isAdmin && (
+                <label
+                  htmlFor={internalToggleId}
+                  className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-700 select-none"
+                >
+                  <input
+                    id={internalToggleId}
+                    type="checkbox"
+                    checked={isInternal}
+                    disabled={disabled || submitting}
+                    onChange={(e) => setIsInternal(e.target.checked)}
+                    className="size-4 rounded border-slate-300 text-amber-600 focus:ring-amber-500"
+                  />
+                  <span>Internal note (admins only)</span>
+                </label>
+              )}
+              <p id={hintId} className="text-xs text-slate-500">
+                <span className="hidden sm:inline">
+                  <kbd className="font-sans">Ctrl</kbd> + <kbd className="font-sans">Enter</kbd> to
+                  send
+                </span>
+              </p>
+            </div>
             <button
               type="submit"
               disabled={!canSend}
               className={cx(
-                "inline-flex items-center gap-1.5 rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white shadow-sm transition-colors hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500 disabled:shadow-none",
+                "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium text-white shadow-sm transition-colors disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500 disabled:shadow-none",
+                isInternal
+                  ? "bg-amber-600 hover:bg-amber-700"
+                  : "bg-indigo-600 hover:bg-indigo-700",
                 focusRing,
               )}
             >
@@ -112,7 +146,7 @@ export function ReplyBox({
               ) : (
                 <SendIcon size={14} />
               )}
-              {submitting ? "Posting..." : "Post Comment"}
+              {submitting ? "Posting..." : isInternal ? "Add Internal Note" : "Post Comment"}
             </button>
           </div>
         </div>

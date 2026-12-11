@@ -159,11 +159,11 @@ export function RequestDetailPage() {
     }
   };
 
-  const handleAddComment = async (body: string) => {
+  const handleAddComment = async (body: string, isInternal: boolean) => {
     setCommentError(null);
     try {
-      await addCommentMutation.mutateAsync({ body });
-      showToast("success", "Comment posted.");
+      await addCommentMutation.mutateAsync({ body, is_internal: isInternal });
+      showToast("success", isInternal ? "Internal note added." : "Comment posted.");
     } catch (err) {
       const message = err instanceof ApiError ? err.message : "Failed to post comment.";
       setCommentError(message);

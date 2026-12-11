@@ -11,6 +11,7 @@ class CommentCreate(BaseModel):
     """Input payload for posting a comment on a request."""
 
     body: str = Field(min_length=1, max_length=2000)
+    is_internal: bool = False
 
     @field_validator("body")
     @classmethod
@@ -30,6 +31,7 @@ class CommentResponse(BaseModel):
     author_name: str
     author_role: UserRole
     body: str
+    is_internal: bool
     created_at: datetime
     updated_at: datetime
 
@@ -42,6 +44,7 @@ class CommentResponse(BaseModel):
             author_name=comment.author.full_name,
             author_role=UserRole(comment.author.role),
             body=comment.body,
+            is_internal=comment.is_internal,
             created_at=comment.created_at,
             updated_at=comment.updated_at,
         )

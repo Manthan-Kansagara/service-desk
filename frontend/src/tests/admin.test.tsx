@@ -331,4 +331,109 @@ describe("Frontend admin screens", () => {
       expect(screen.getByLabelText("Assignee")).toHaveValue(ADMIN_USER.id);
     });
   });
+
+  it("allows admins to post internal notes marked with an Internal note badge", async () => {
+    const requestItem: ServiceRequest = {
+      id: "req-2",
+      title: "Firewall rule review",
+      description: "Need port 8443 reviewed.",
+      category: "network",
+      priority: "high",
+      status: "in_progress",
+      created_by: "user-1",
+      assigned_to: ADMIN_USER.id,
+      resolved_at: null,
+      created_at: "2026-12-11T00:00:00Z",
+      updated_at: "2026-12-11T00:00:00Z",
+    };
+    const comments: Array<{
+      id: string;
+      request_id: string;
+      author_id: string;
+      author_name: string;
+      author_role: "admin";
+      body: string;
+      is_internal: boolean;
+      created_at: string;
+      updated_at: string;
+    }> = [];
+    const activities: Array<{
+      id: string;
+      request_id: string;
+      actor_id: string;
+      actor_name: string;
+      action: "commented";
+      details: Record<string, unknown>;
+      created_at: string;
+    }> = [];
+
+    vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
+      const url = String(input);
+      const method = init?.method ?? "GET";
+      if (url.endsWith("/auth/login")) {
+        return Promise.resolve(jsonResponse({ access_token: "jwt", token_type: "bearer" }));
+      }
+      if (url.endsWith("/auth/me")) {
+        return Promise.resolve(jsonResponse(ADMIN_USER));
+      }
+      if (url.includes("/api/v1/users")) {
+        return Promise.resolve(
+          jsonResponse({ items: [ADMIN_USER], total: 1, limit: 100, offset: 0 }),
+        );
+      }
+      if (url.endsWith("/api/v1/requests/req-2/comments") && method === "POST") {
+        const body = JSON.parse(String(init?.body ?? "{}")) as {
+          body: string;
+          is_internal?: boolean;
+        };
+        const created = {
+          id: "c-int-1",
+          request_id: "req-2",
+          author_id: ADMIN_USER.id,
+          author_name: ADMIN_USER.full_name,
+          author_role: "admin" as const,
+          body: body.body,
+          is_internal: Boolean(body.is_internal),
+          created_at: "2026-12-11T02:00:00Z",
+          updated_at: "2026-12-11T02:00:00Z",
+        };
+        comments.push(created);
+        activities.push({
+          id: "a-int-1",
+          request_id: "req-2",
+          actor_id: ADMIN_USER.id,
+          actor_name: ADMIN_USER.full_name,
+          action: "commented",
+          details: { comment_id: created.id, is_internal: created.is_internal },
+          created_at: "2026-12-11T02:00:00Z",
+        });
+        return Promise.resolve(jsonResponse(created, 201));
+      }
+      if (url.includes("/comments")) {
+        return Promise.resolve(
+          jsonResponse({ items: comments, total: comments.length, limit: 100, offset: 0 }),
+        );
+      }
+      if (url.includes("/activity")) {
+        return Promise.resolve(
+          jsonResponse({ items: activities, total: activities.length, limit: 100, offset: 0 }),
+        );
+      }
+      if (url.endsWith("/api/v1/requests/req-2")) {
+        return Promise.resolve(jsonResponse(requestItem));
+      }
+      return Promise.resolve(jsonResponse({}, 404));
+    });
+
+    const user = await loginAs(ADMIN_USER.email, "/requests/req-2");
+    expect(await screen.findByLabelText(/internal note/i)).toBeInTheDocument();
+
+    await user.click(screen.getByLabelText(/internal note/i));
+    await user.type(screen.getByLabelText(/add a comment/i), "Checking VPN whitelist silently");
+    await user.click(screen.getByRole("button", { name: /add internal note/i }));
+
+    expect(await screen.findByText("Checking VPN whitelist silently")).toBeInTheDocument();
+    expect(screen.getByText("Internal note")).toBeInTheDocument();
+    expect(screen.getByText(/added an internal note/i)).toBeInTheDocument();
+  });
 });

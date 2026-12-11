@@ -224,6 +224,7 @@ describe("Frontend request workflows", () => {
         author_name: "Alex Admin",
         author_role: "admin",
         body: "Battery replacement approved.",
+        is_internal: false,
         created_at: "2026-12-11T01:00:00Z",
         updated_at: "2026-12-11T01:00:00Z",
       },
@@ -257,6 +258,7 @@ describe("Frontend request workflows", () => {
           author_name: "Priya Sharma",
           author_role: "user",
           body: "Thanks, picked it up!",
+          is_internal: false,
           created_at: "2026-12-11T02:30:00Z",
           updated_at: "2026-12-11T02:30:00Z",
         };
@@ -292,6 +294,7 @@ describe("Frontend request workflows", () => {
     expect(fetchSpy.mock.calls.some(([input]) => String(input).includes("/api/v1/users"))).toBe(
       false,
     );
+    expect(screen.queryByLabelText(/internal note/i)).not.toBeInTheDocument();
 
     await user.type(screen.getByLabelText(/add a comment/i), "Thanks, picked it up!");
     await user.click(screen.getByRole("button", { name: /post comment/i }));

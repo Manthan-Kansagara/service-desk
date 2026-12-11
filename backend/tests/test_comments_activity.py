@@ -182,3 +182,91 @@ def test_comments_and_activity_auth_404_and_validation(
         ).status_code
         == 422
     )
+
+
+def test_internal_admin_notes_hidden_from_requester_and_forbidden_for_non_admin(
+    client: TestClient,
+    user_auth_headers: dict[str, str],
+    admin_auth_headers: dict[str, str],
+) -> None:
+    req_id = _create_request(client, user_auth_headers)
+
+    # Regular user (even request owner) cannot create an internal note -> 403
+    forbidden_resp = client.post(
+        f"/api/v1/requests/{req_id}/comments",
+        headers=user_auth_headers,
+        json={"body": "Trying to set internal flag", "is_internal": True},
+    )
+    assert forbidden_resp.status_code == 403
+    assert forbidden_resp.json()["error"]["code"] == "FORBIDDEN"
+
+    # Public comments from owner and admin
+    public_owner = client.post(
+        f"/api/v1/requests/{req_id}/comments",
+        headers=user_auth_headers,
+        json={"body": "Public question from requester."},
+    )
+    assert public_owner.status_code == 201
+    assert public_owner.json()["is_internal"] is False
+
+    public_admin = client.post(
+        f"/api/v1/requests/{req_id}/comments",
+        headers=admin_auth_headers,
+        json={"body": "Public reply from admin.", "is_internal": False},
+    )
+    assert public_admin.status_code == 201
+    assert public_admin.json()["is_internal"] is False
+
+    # Internal note from admin
+    internal_admin = client.post(
+        f"/api/v1/requests/{req_id}/comments",
+        headers=admin_auth_headers,
+        json={"body": "Secret triage note: check serial warranty.", "is_internal": True},
+    )
+    assert internal_admin.status_code == 201
+    assert internal_admin.json()["is_internal"] is True
+
+    # Admin sees all 3 comments and all 4 activity items (created + 3 comments)
+    admin_comments = client.get(
+        f"/api/v1/requests/{req_id}/comments",
+        headers=admin_auth_headers,
+    )
+    assert admin_comments.status_code == 200
+    assert admin_comments.json()["total"] == 3
+    assert [c["is_internal"] for c in admin_comments.json()["items"]] == [False, False, True]
+
+    admin_activity = client.get(
+        f"/api/v1/requests/{req_id}/activity",
+        headers=admin_auth_headers,
+    )
+    assert admin_activity.status_code == 200
+    assert admin_activity.json()["total"] == 4
+    assert admin_activity.json()["items"][-1]["details"].get("is_internal") is True
+
+    # Requester must NEVER see internal note in comments list, count, or activity log
+    user_comments = client.get(
+        f"/api/v1/requests/{req_id}/comments",
+        headers=user_auth_headers,
+    )
+    assert user_comments.status_code == 200
+    user_comments_body = user_comments.json()
+    assert user_comments_body["total"] == 2
+    assert len(user_comments_body["items"]) == 2
+    assert all(c["is_internal"] is False for c in user_comments_body["items"])
+    assert all("Secret triage note" not in c["body"] for c in user_comments_body["items"])
+
+    user_activity = client.get(
+        f"/api/v1/requests/{req_id}/activity",
+        headers=user_auth_headers,
+    )
+    assert user_activity.status_code == 200
+    user_activity_body = user_activity.json()
+    assert user_activity_body["total"] == 3
+    assert len(user_activity_body["items"]) == 3
+    assert all(
+        entry["details"].get("is_internal") is not True for entry in user_activity_body["items"]
+    )
+    assert all(
+        entry["details"].get("comment_id") != internal_admin.json()["id"]
+        for entry in user_activity_body["items"]
+    )

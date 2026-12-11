@@ -48,6 +48,11 @@ export function CommentThread({ comments, currentUserId }: CommentThreadProps) {
               <header className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <span className="text-sm font-medium text-slate-900">{comment.author_name}</span>
                 <RoleTag role={comment.author_role} />
+                {comment.is_internal && (
+                  <span className="rounded px-1.5 py-px text-[11px] font-semibold bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-200">
+                    Internal note
+                  </span>
+                )}
                 {comment.author_id === currentUserId && (
                   <span className="text-xs text-slate-500">(you)</span>
                 )}
@@ -65,9 +70,11 @@ export function CommentThread({ comments, currentUserId }: CommentThreadProps) {
               <div
                 className={cx(
                   "mt-1.5 whitespace-pre-wrap break-words rounded-lg rounded-tl-sm border px-3.5 py-2.5 text-sm leading-relaxed text-slate-800",
-                  comment.author_role === "admin"
-                    ? "border-indigo-100 bg-indigo-50/50"
-                    : "border-slate-200 bg-white",
+                  comment.is_internal
+                    ? "border-amber-200 bg-amber-50/60"
+                    : comment.author_role === "admin"
+                      ? "border-indigo-100 bg-indigo-50/50"
+                      : "border-slate-200 bg-white",
                 )}
               >
                 {comment.body}

@@ -93,12 +93,14 @@ export interface CommentItem {
   author_name: string;
   author_role: UserRole;
   body: string;
+  is_internal: boolean;
   created_at: string;
   updated_at: string;
 }
 
 export interface CommentCreateInput {
   body: string;
+  is_internal?: boolean;
 }
 
 export type ActivityAction =
