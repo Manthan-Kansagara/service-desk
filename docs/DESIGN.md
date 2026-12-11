@@ -43,6 +43,13 @@ This document defines the visual tokens, layout structure, and component convent
   - Zero-count days: thin `2px` bar (`bg-slate-200`) so empty days remain grounded on the baseline without tall blocks
   - Tooltip & keyboard focus: `tabIndex={0}` bar wrappers with `aria-label` summaries and dark tooltip (`bg-slate-900 text-white`) on hover/focus.
 
+## Request Detail Page, Comments & Activity Timeline
+
+- **Two-Column Layout:** Main column (header, description card, comments thread, reply box) on the left with a sticky right sidebar (`@3xl:grid-cols-[minmax(0,1fr)_19rem] @5xl:grid-cols-[minmax(0,1fr)_21rem]`, `@3xl:sticky @3xl:top-20`) containing **Details** (`RequestMetaPanel`) and **Activity** (`ActivityTimeline`).
+- **Comment Thread (`CommentThread`):** Left avatar + role pill (`Admin` in `indigo-50`, `User` in `slate-100`). Admin reply bubbles use `border-indigo-100 bg-indigo-50/50`; requester reply bubbles use `border-slate-200 bg-white`.
+- **Reply Composer (`ReplyBox`):** Embedded toolbar inside bordered textarea (`maxLength=2000`), `Ctrl/Cmd + Enter` shortcut, loading spinner while posting, and `role="alert"` error banner preserving user draft on failure.
+- **Activity Timeline (`ActivityTimeline`):** Vertical `1px bg-slate-200` connector line with `11px` circular markers (`border-slate-300` for past events, `border-indigo-600` for the final marker) and human-readable event descriptions formatted from `details`.
+
 ## Typography & Spacing
 
 - Font stack: Tailwind default sans-serif (`ui-sans-serif, system-ui, sans-serif`) with `antialiased`; monospace (`font-mono`) for request IDs (`#XXXXXX`).

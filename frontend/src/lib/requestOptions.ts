@@ -1,4 +1,10 @@
-import type { RequestCategory, RequestPriority, RequestSort, RequestStatus } from "../api/types";
+import type {
+  ActivityItem,
+  RequestCategory,
+  RequestPriority,
+  RequestSort,
+  RequestStatus,
+} from "../api/types";
 
 export function cx(...classes: Array<string | false | null | undefined>): string {
   return classes.filter(Boolean).join(" ");
@@ -6,6 +12,9 @@ export function cx(...classes: Array<string | false | null | undefined>): string
 
 export const focusRing =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2 focus-visible:ring-offset-white";
+
+export const selectClass =
+  "w-full appearance-none rounded-lg border border-slate-300 bg-white py-1.5 pl-2.5 pr-8 text-sm text-slate-900 shadow-sm transition-colors hover:border-slate-400 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:border-indigo-600";
 
 export const CATEGORY_LABEL: Record<RequestCategory, string> = {
   hardware: "Hardware",
@@ -131,4 +140,24 @@ export function utcDayLabel(
     ...opts,
     timeZone: "UTC",
   });
+}
+
+export function formatActivityText(entry: ActivityItem): string {
+  const details = entry.details;
+  switch (entry.action) {
+    case "created":
+      return "created this request";
+    case "commented":
+      return "added a comment";
+    case "status_changed":
+      return `changed status from ${String(details.old ?? "?")} to ${String(details.new ?? "?")}`;
+    case "priority_changed":
+      return `changed priority from ${String(details.old ?? "?")} to ${String(details.new ?? "?")}`;
+    case "category_changed":
+      return `changed category from ${String(details.old ?? "?")} to ${String(details.new ?? "?")}`;
+    case "assigned":
+      return details.new ? "assigned the request" : "unassigned the request";
+    default:
+      return entry.action;
+  }
 }

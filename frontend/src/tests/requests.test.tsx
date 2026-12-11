@@ -237,7 +237,7 @@ describe("Frontend request workflows", () => {
       },
     ];
 
-    vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
       const url = String(input);
       const method = init?.method ?? "GET";
       if (url.endsWith("/auth/login")) {
@@ -284,6 +284,11 @@ describe("Frontend request workflows", () => {
 
     expect(await screen.findByText("Battery replacement approved.")).toBeInTheDocument();
     expect(screen.getByText(/created this request/i)).toBeInTheDocument();
+    expect(screen.queryByLabelText("Status")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Assignee")).not.toBeInTheDocument();
+    expect(fetchSpy.mock.calls.some(([input]) => String(input).includes("/api/v1/users"))).toBe(
+      false,
+    );
 
     await user.type(screen.getByLabelText(/add a comment/i), "Thanks, picked it up!");
     await user.click(screen.getByRole("button", { name: /post comment/i }));
@@ -293,6 +298,68 @@ describe("Frontend request workflows", () => {
     await waitFor(() => {
       expect(screen.queryByRole("button", { name: /close request/i })).not.toBeInTheDocument();
     });
+    expect(screen.getByText(/this request is closed/i)).toBeInTheDocument();
+  });
+
+  it("handles detail loading, error retry, and preserves reply draft when posting fails", async () => {
+    let shouldFailDetail = true;
+    let resolveDetail!: (value: Response) => void;
+    const initialDetailPromise = new Promise<Response>((resolve) => {
+      resolveDetail = resolve;
+    });
+
+    vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
+      const url = String(input);
+      const method = init?.method ?? "GET";
+      if (url.endsWith("/auth/login")) {
+        return Promise.resolve(jsonResponse({ access_token: "jwt", token_type: "bearer" }));
+      }
+      if (url.endsWith("/auth/me")) {
+        return Promise.resolve(jsonResponse(SAMPLE_USER));
+      }
+      if (url.endsWith(`/api/v1/requests/${SAMPLE_REQUEST.id}/comments`) && method === "POST") {
+        return Promise.resolve(
+          jsonResponse(
+            { error: { code: "SERVER_ERROR", message: "Could not save reply.", details: null } },
+            503,
+          ),
+        );
+      }
+      if (url.includes("/comments") || url.includes("/activity")) {
+        return Promise.resolve(jsonResponse({ items: [], total: 0, limit: 100, offset: 0 }));
+      }
+      if (url.endsWith(`/api/v1/requests/${SAMPLE_REQUEST.id}`)) {
+        if (shouldFailDetail) {
+          shouldFailDetail = false;
+          return initialDetailPromise;
+        }
+        return Promise.resolve(jsonResponse({ ...SAMPLE_REQUEST, status: "open" }));
+      }
+      return Promise.resolve(jsonResponse({}, 404));
+    });
+
+    const user = await loginAndNavigate(`/requests/${SAMPLE_REQUEST.id}`);
+    expect(await screen.findByLabelText("Loading request")).toHaveAttribute("aria-busy", "true");
+
+    resolveDetail(
+      jsonResponse(
+        { error: { code: "DB_DOWN", message: "Request lookup failed.", details: null } },
+        503,
+      ),
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent("Request lookup failed.");
+
+    await user.click(screen.getByRole("button", { name: /retry/i }));
+    expect(
+      await screen.findByRole("heading", { name: "Laptop battery drains fast" }),
+    ).toBeInTheDocument();
+
+    const textarea = screen.getByLabelText(/add a comment/i);
+    await user.type(textarea, "Draft reply kept on error");
+    await user.click(screen.getByRole("button", { name: /post comment/i }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not save reply.");
+    expect(textarea).toHaveValue("Draft reply kept on error");
   });
 
   it("fills editable AI suggestions without submitting until user clicks Submit Request", async () => {

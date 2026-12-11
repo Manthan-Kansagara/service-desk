@@ -236,10 +236,26 @@ describe("Frontend admin screens", () => {
         return Promise.resolve(jsonResponse({ items: [], total: 0, limit: 100, offset: 0 }));
       }
       if (url.endsWith("/api/v1/requests/req-1") && method === "PATCH") {
+        const body = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
+        if (body.status === "closed" && requestItem.status === "open") {
+          return Promise.resolve(
+            jsonResponse(
+              {
+                error: {
+                  code: "INVALID_STATUS_TRANSITION",
+                  message: "Cannot move directly from open to closed.",
+                  details: null,
+                },
+              },
+              409,
+            ),
+          );
+        }
         requestItem = {
           ...requestItem,
-          status: "in_progress",
-          assigned_to: ADMIN_USER.id,
+          status: (body.status as ServiceRequest["status"] | undefined) ?? requestItem.status,
+          assigned_to:
+            "assigned_to" in body ? (body.assigned_to as string | null) : requestItem.assigned_to,
         };
         return Promise.resolve(jsonResponse(requestItem));
       }
@@ -250,14 +266,21 @@ describe("Frontend admin screens", () => {
     });
 
     const user = await loginAs(ADMIN_USER.email, "/requests/req-1");
-    expect(await screen.findByRole("heading", { name: "Admin Controls" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Details" })).toBeInTheDocument();
+
+    await user.selectOptions(screen.getByLabelText("Status"), "closed");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Cannot move directly from open to closed.",
+    );
 
     await user.selectOptions(screen.getByLabelText("Status"), "in_progress");
-    await user.selectOptions(screen.getByLabelText("Assignee"), ADMIN_USER.id);
-    await user.click(screen.getByRole("button", { name: /save changes/i }));
-
     await waitFor(() => {
       expect(screen.getByText("In Progress", { selector: "span" })).toBeInTheDocument();
+    });
+
+    await user.selectOptions(screen.getByLabelText("Assignee"), ADMIN_USER.id);
+    await waitFor(() => {
+      expect(screen.getByLabelText("Assignee")).toHaveValue(ADMIN_USER.id);
     });
   });
 });
