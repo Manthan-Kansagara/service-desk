@@ -1,0 +1,39 @@
+import { cx, focusRing } from "../lib/requestOptions";
+import { AlertIcon, RefreshIcon } from "./icons";
+
+export interface ErrorStateProps {
+  title?: string;
+  description?: string;
+  onRetry?: () => void;
+}
+
+export function ErrorState({
+  title = "Couldn't load requests",
+  description = "Something went wrong while fetching data. Check your connection and try again.",
+  onRetry,
+}: ErrorStateProps) {
+  return (
+    <div role="alert" className="flex flex-col items-center px-6 py-16 text-center">
+      <div className="mb-4 flex size-11 items-center justify-center rounded-xl border border-red-200 bg-red-50 text-red-600">
+        <AlertIcon size={20} />
+      </div>
+      <h2 className="text-sm font-semibold text-slate-900">{title}</h2>
+      <p className="mt-1 max-w-sm text-pretty text-sm leading-relaxed text-slate-600">
+        {description}
+      </p>
+      {onRetry && (
+        <button
+          type="button"
+          onClick={onRetry}
+          className={cx(
+            "mt-5 inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-800 shadow-sm transition-colors hover:bg-slate-50",
+            focusRing,
+          )}
+        >
+          <RefreshIcon size={14} />
+          Retry
+        </button>
+      )}
+    </div>
+  );
+}

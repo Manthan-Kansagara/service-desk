@@ -101,6 +101,8 @@ describe("Frontend authentication and routing", () => {
     expect(screen.getByText("Priya Sharma")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Dashboard" })).not.toBeInTheDocument();
 
+    await user.click(screen.getByRole("button", { name: /priya sharma/i }));
+    expect(screen.getByText("priya@example.com")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /sign out/i }));
     await waitFor(() => {
       expect(screen.getByRole("heading", { name: /sign in to service desk/i })).toBeInTheDocument();

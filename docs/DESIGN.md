@@ -1,0 +1,49 @@
+# Design System Reference
+
+This document defines the visual tokens, layout structure, and component conventions for the Service Desk frontend. Keep all pages and new components aligned with these rules.
+
+## Color Tokens
+
+- **Canvas & Surfaces**
+  - Page background: `bg-slate-50`
+  - Primary card / sidebar / topbar background: `bg-white` (`bg-white/85 backdrop-blur` on sticky header)
+  - Subtle table / empty-icon surface: `bg-slate-50` or `bg-slate-50/60`
+  - Borders: `border-slate-200` (cards, shell dividers), `border-slate-100` (row dividers), `border-slate-300` (form controls and secondary buttons)
+- **Brand & Interactive Accent**
+  - Primary CTA & brand mark: `bg-indigo-600 hover:bg-indigo-700 text-white`
+  - Active nav state & avatar badge: `bg-indigo-50 text-indigo-700 ring-indigo-200`
+  - Focus ring: `focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2 focus-visible:ring-offset-white`
+- **Text Hierarchy**
+  - Primary heading / value: `text-slate-900`
+  - Body / secondary labels: `text-slate-700` / `text-slate-600`
+  - Muted metadata / section captions: `text-slate-500`
+
+## Status, Priority, and Category Badges
+
+- **Status (`StatusBadge`, pill with 6px indicator dot)**
+  - `open`: `bg-sky-50 text-sky-800 ring-sky-200` (dot `bg-sky-500`)
+  - `in_progress`: `bg-amber-50 text-amber-800 ring-amber-200` (dot `bg-amber-500`)
+  - `resolved`: `bg-emerald-50 text-emerald-800 ring-emerald-200` (dot `bg-emerald-500`)
+  - `closed`: `bg-slate-100 text-slate-700 ring-slate-200` (dot `bg-slate-400`)
+- **Priority (`PriorityBadge` + 3px left row accent bar)**
+  - `low`: pill `bg-slate-100 text-slate-700 ring-slate-200`, bar `bg-slate-300`, 1 active level bar
+  - `medium`: pill `bg-blue-50 text-blue-800 ring-blue-200`, bar `bg-blue-500`, 2 active level bars
+  - `high`: pill `bg-orange-50 text-orange-800 ring-orange-200`, bar `bg-orange-500`, 3 active level bars
+  - `urgent`: pill `bg-red-100 text-red-800 ring-red-300 font-semibold`, bar `bg-red-600`, 3 active level bars
+- **Category (`CategoryTag`)**
+  - `rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-xs text-slate-600` with a 12px inline category SVG icon
+
+## Typography & Spacing
+
+- Font stack: Tailwind default sans-serif (`ui-sans-serif, system-ui, sans-serif`) with `antialiased`; monospace (`font-mono`) for request IDs (`#XXXXXX`).
+- Page title: `text-2xl font-semibold tracking-tight text-slate-900 sm:text-[28px] sm:leading-9`
+- Subtitle: `text-sm leading-relaxed text-slate-600`
+- Form labels: `text-xs font-medium text-slate-600`
+- Control height: `h-9 rounded-lg` across inputs, selects, and primary/secondary toolbar buttons.
+- Card containers: `rounded-xl border border-slate-200 bg-white shadow-sm shadow-slate-900/[0.03]`
+
+## Layout & Accessibility
+
+- **App Shell:** Fixed `w-60` left sidebar on desktop (`lg:`), collapsible focus-trapped slide-over drawer on mobile/tablet, sticky `h-14` top header with account dropdown (`UserMenu`), and `max-w-6xl` main content area (`px-4 py-6 sm:px-6 sm:py-8 lg:px-8`).
+- **Keyboard & Screen Readers:** Include a `#main-content` skip link, `aria-current="page"` on active navigation links, `inert` + `aria-hidden` on closed mobile drawers, `Escape` dismissal for menus/drawers, `role="alert"` on error panels, and `aria-live="polite"` on loading and pagination summaries.
+- **Icons:** Use lightweight inline SVGs (`src/components/icons.tsx`) rather than external icon packages.

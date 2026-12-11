@@ -1,5 +1,41 @@
 import type { RequestCategory, RequestPriority, RequestSort, RequestStatus } from "../api/types";
 
+export function cx(...classes: Array<string | false | null | undefined>): string {
+  return classes.filter(Boolean).join(" ");
+}
+
+export const focusRing =
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2 focus-visible:ring-offset-white";
+
+export const CATEGORY_LABEL: Record<RequestCategory, string> = {
+  hardware: "Hardware",
+  software: "Software",
+  access: "Access",
+  network: "Network",
+  other: "Other",
+};
+
+export const PRIORITY_LABEL: Record<RequestPriority, string> = {
+  low: "Low",
+  medium: "Medium",
+  high: "High",
+  urgent: "Urgent",
+};
+
+export const STATUS_LABEL: Record<RequestStatus, string> = {
+  open: "Open",
+  in_progress: "In Progress",
+  resolved: "Resolved",
+  closed: "Closed",
+};
+
+export const PRIORITY_BAR: Record<RequestPriority, string> = {
+  low: "bg-slate-300",
+  medium: "bg-blue-500",
+  high: "bg-orange-500",
+  urgent: "bg-red-600",
+};
+
 export const CATEGORY_OPTIONS: readonly { value: RequestCategory; label: string }[] = [
   { value: "hardware", label: "Hardware" },
   { value: "software", label: "Software" },
@@ -36,4 +72,36 @@ export function formatDateTime(iso: string): string {
     dateStyle: "medium",
     timeStyle: "short",
   });
+}
+
+export function shortId(id: string): string {
+  return `#${id.replace(/-/g, "").slice(0, 6).toUpperCase()}`;
+}
+
+export function relativeTime(iso: string, now: number = Date.now()): string {
+  const timestamp = new Date(iso).getTime();
+  if (Number.isNaN(timestamp)) return iso;
+  const diff = Math.max(0, now - timestamp);
+  const minutes = Math.floor(diff / 60_000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.floor(hours / 24);
+  if (days < 7) return `${days}d ago`;
+  const weeks = Math.floor(days / 7);
+  if (weeks < 5) return `${weeks}w ago`;
+  return new Date(iso).toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
+export function initials(name: string): string {
+  const parts = name.trim().split(/\s+/);
+  return (
+    ((parts[0]?.[0] ?? "") + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase() ||
+    "?"
+  );
 }
