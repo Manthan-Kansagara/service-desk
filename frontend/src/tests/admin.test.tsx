@@ -167,8 +167,28 @@ describe("Frontend admin screens", () => {
     expect(zeroBar).toHaveStyle({ height: "2px" });
   });
 
-  it("lists users, disables self controls, and deactivates another user", async () => {
+  it("blocks regular users from /admin/users without calling the users API", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = String(input);
+      if (url.endsWith("/auth/login")) {
+        return Promise.resolve(jsonResponse({ access_token: "jwt", token_type: "bearer" }));
+      }
+      if (url.endsWith("/auth/me")) {
+        return Promise.resolve(jsonResponse(REGULAR_USER));
+      }
+      return Promise.resolve(jsonResponse({}, 404));
+    });
+
+    await loginAs(REGULAR_USER.email, "/admin/users");
+    expect(await screen.findByRole("heading", { name: "Access denied" })).toBeInTheDocument();
+    expect(fetchSpy.mock.calls.some(([input]) => String(input).includes("/api/v1/users"))).toBe(
+      false,
+    );
+  });
+
+  it("lists users, disables self controls, confirms deactivation, and updates roles", async () => {
     const users = [{ ...ADMIN_USER }, { ...REGULAR_USER }];
+    let patchCalls = 0;
     vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
       const url = String(input);
       const method = init?.method ?? "GET";
@@ -179,7 +199,16 @@ describe("Frontend admin screens", () => {
         return Promise.resolve(jsonResponse(ADMIN_USER));
       }
       if (url.includes(`/api/v1/users/${REGULAR_USER.id}`) && method === "PATCH") {
-        users[1] = { ...users[1], is_active: false };
+        patchCalls += 1;
+        const body = JSON.parse(String(init?.body ?? "{}")) as {
+          role?: "user" | "admin";
+          is_active?: boolean;
+        };
+        users[1] = {
+          ...users[1],
+          role: body.role ?? users[1].role,
+          is_active: body.is_active ?? users[1].is_active,
+        };
         return Promise.resolve(jsonResponse(users[1]));
       }
       if (url.includes("/api/v1/users")) {
@@ -193,14 +222,33 @@ describe("Frontend admin screens", () => {
     const user = await loginAs(ADMIN_USER.email, "/admin/users");
     expect(await screen.findByText("Priya Sharma")).toBeInTheDocument();
 
+    expect(screen.getByLabelText("Role for Alex Admin")).toBeDisabled();
+    expect(screen.getByLabelText("Role for Priya Sharma")).toBeEnabled();
+
     const deactivateButtons = screen.getAllByRole("button", { name: "Deactivate" });
     expect(deactivateButtons[0]).toBeDisabled();
     expect(deactivateButtons[1]).toBeEnabled();
 
+    await user.selectOptions(screen.getByLabelText("Role for Priya Sharma"), "admin");
+    await waitFor(() => {
+      expect(screen.getByLabelText("Role for Priya Sharma")).toHaveValue("admin");
+    });
+    expect(patchCalls).toBe(1);
+
     await user.click(deactivateButtons[1]);
+    expect(await screen.findByRole("dialog", { name: "Deactivate account?" })).toBeInTheDocument();
+    expect(patchCalls).toBe(1);
+
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(patchCalls).toBe(1);
+
+    await user.click(screen.getAllByRole("button", { name: "Deactivate" })[1]);
+    await user.click(screen.getByRole("button", { name: "Deactivate account" }));
     await waitFor(() => {
       expect(screen.getByRole("button", { name: "Activate" })).toBeInTheDocument();
     });
+    expect(patchCalls).toBe(2);
   });
 
   it("allows admins to triage status and assignee on RequestDetailPage", async () => {

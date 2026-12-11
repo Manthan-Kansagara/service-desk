@@ -62,6 +62,12 @@ This document defines the visual tokens, layout structure, and component convent
 - **Form Controls & Validation:** Live character counters (`120` title, `5000` description), red error border + inline `role="alert"` message on validation error, and a segmented priority `role="radiogroup"` (`bg-slate-50 border border-slate-300 p-1 rounded-lg`) with white elevated active tab (`text-indigo-800 shadow-sm`).
 - **AI Assist States:** `idle` (CTA `"Suggest category & summary"`), `loading` (pulse skeleton), `success` (`border-emerald-200` card with individual `Apply` buttons + `"Apply all suggestions"` — fields never overwrite until clicked), and `unavailable` (`"Suggestion unavailable, please fill in manually"` + `"Retry"` button).
 
+## Users Management Table & Confirmation Modal (`AdminUsersPage`)
+
+- **Filter Toolbar:** White card (`rounded-xl border border-slate-200 p-4`) with 3 server-backed controls (`Search`, `Role`, `Account status`).
+- **User Table & Mobile Layout:** Desktop table (`bg-slate-50` uppercase `text-[11px]` header) with shared `<Avatar>`, `You` pill (`bg-slate-100 text-slate-600`), inline role `<select>`, active/deactivated status pills (`bg-emerald-50 text-emerald-700 ring-emerald-200` vs `bg-slate-100 text-slate-600 ring-slate-200`), and shared `<Pagination>`. On phone widths (`< md`), rows stack cleanly into bordered cards so no horizontal overflow occurs.
+- **Self-Row Protection & Confirmation Dialog:** The signed-in admin's own role select and action button stay disabled (`disabled:opacity-55`). Deactivating another user opens a modal dialog (`role="dialog"`, `aria-modal="true"`, `bg-slate-900/40` backdrop) with `Cancel` and a red `Deactivate account` confirmation button (`bg-red-700 hover:bg-red-800`).
+
 ## Typography & Spacing
 
 - Font stack: Tailwind default sans-serif (`ui-sans-serif, system-ui, sans-serif`) with `antialiased`; monospace (`font-mono`) for request IDs (`#XXXXXX`).
