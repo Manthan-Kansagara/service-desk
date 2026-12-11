@@ -1,4 +1,5 @@
 import { cx } from "../lib/requestOptions";
+import { AmbientStars } from "./AmbientStars";
 import { CheckIcon, LifebuoyIcon, ShieldCheckIcon, ZapIcon } from "./icons";
 
 interface Benefit {
@@ -35,7 +36,7 @@ export function AuthBrandPanel({ compact = false }: { compact?: boolean }) {
   return (
     <aside
       className={cx(
-        "relative overflow-hidden bg-gradient-to-br from-[#294bd8] via-[#315ce9] to-[#1580c8] px-6 py-7 text-white sm:px-10 sm:py-9 lg:flex lg:min-h-dvh lg:w-[40%] lg:shrink-0 lg:flex-col lg:justify-between lg:px-14 lg:py-12",
+        "relative overflow-hidden bg-gradient-to-br from-sky-500 via-blue-600 to-indigo-700 px-6 py-7 text-white dark:from-[#111936] dark:via-[#1e1b4b] dark:to-[#0f172a] sm:px-10 sm:py-9 lg:flex lg:min-h-dvh lg:w-[40%] lg:shrink-0 lg:flex-col lg:justify-between lg:px-14 lg:py-12",
         compact ? "min-h-44 lg:min-h-dvh" : "min-h-48 lg:min-h-dvh",
       )}
     >
@@ -47,6 +48,7 @@ export function AuthBrandPanel({ compact = false }: { compact?: boolean }) {
         aria-hidden="true"
         className="pointer-events-none absolute -bottom-32 -left-48 size-80 rounded-full border border-white/15 bg-white/5"
       />
+      <AmbientStars variant="hero" />
 
       <div className="relative z-10">
         <div className="flex items-center gap-3">

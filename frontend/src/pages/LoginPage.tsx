@@ -79,7 +79,7 @@ export function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-dvh flex-col bg-slate-50 bg-[radial-gradient(ellipse_at_top,rgba(99,102,241,0.06),transparent_60%)] dark:bg-slate-950 dark:bg-[radial-gradient(ellipse_at_top,rgba(99,102,241,0.18),transparent_60%)] lg:flex-row">
+    <div className="flex min-h-dvh flex-col bg-slate-50 bg-[radial-gradient(ellipse_at_top_right,rgba(251,191,36,0.14),transparent_48%),radial-gradient(ellipse_at_top_left,rgba(56,189,248,0.14),transparent_55%)] dark:bg-slate-950 dark:bg-[radial-gradient(ellipse_at_top_left,rgba(99,102,241,0.2),transparent_55%),radial-gradient(ellipse_at_bottom_right,rgba(14,165,233,0.12),transparent_55%)] lg:flex-row">
       <AuthBrandPanel />
 
       <main className="flex flex-1 flex-col items-center justify-center px-4 py-8 sm:px-8 lg:px-12 lg:py-16">

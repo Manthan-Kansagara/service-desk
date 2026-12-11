@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 
 import { ApiError } from "../api/client";
 import type { AISuggestResponse, RequestCategory, RequestPriority } from "../api/types";
+import { AmbientStars } from "../components/AmbientStars";
 import { useToast } from "../components/ToastProvider";
 import {
   AlertIcon,
@@ -84,10 +85,15 @@ function AiAssistPanel({
   return (
     <aside
       aria-live="polite"
-      className="min-h-[380px] rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 dark:shadow-black/30 sm:p-6"
+      className="relative min-h-[380px] overflow-hidden rounded-xl border border-slate-200 bg-gradient-to-br from-white via-sky-50/40 to-amber-50/35 p-5 shadow-sm backdrop-blur-md dark:border-slate-800 dark:from-slate-900/90 dark:via-slate-900/85 dark:to-indigo-950/40 dark:shadow-black/30 sm:p-6"
     >
-      <div className="flex items-start gap-3">
-        <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-950/70 dark:text-indigo-400">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-sky-400/60 to-transparent dark:via-indigo-400/60"
+      />
+      <AmbientStars variant="card" />
+      <div className="relative z-10 flex items-start gap-3">
+        <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 shadow-xs ring-1 ring-indigo-100 dark:bg-indigo-950/70 dark:text-indigo-400 dark:ring-indigo-800/70">
           <SparklesIcon size={20} />
         </div>
         <div>
@@ -101,14 +107,14 @@ function AiAssistPanel({
       {notice && (
         <div
           role="status"
-          className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900 dark:border-amber-800/80 dark:bg-amber-950/60 dark:text-amber-300"
+          className="relative z-10 mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900 dark:border-amber-800/80 dark:bg-amber-950/60 dark:text-amber-300"
         >
           {notice}
         </div>
       )}
 
       {aiState === "idle" && (
-        <div className="flex min-h-[250px] flex-col items-center justify-center pt-4 text-center">
+        <div className="relative z-10 flex min-h-[250px] flex-col items-center justify-center pt-4 text-center">
           <div className="flex size-12 items-center justify-center rounded-2xl bg-slate-50 text-indigo-600 shadow-sm ring-1 ring-indigo-100 dark:bg-slate-800 dark:text-indigo-400 dark:ring-indigo-900/60">
             <SparklesIcon size={20} />
           </div>
@@ -133,7 +139,7 @@ function AiAssistPanel({
 
       {aiState === "loading" && (
         <div
-          className="mt-6 space-y-4 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-950/50"
+          className="relative z-10 mt-6 space-y-4 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-950/50"
           aria-label="AI suggestions loading"
           aria-busy="true"
         >
@@ -146,7 +152,7 @@ function AiAssistPanel({
       )}
 
       {aiState === "success" && suggestion && (
-        <div className="mt-6 rounded-xl border border-emerald-200 bg-white p-4 dark:border-emerald-800/70 dark:bg-slate-950/50">
+        <div className="relative z-10 mt-6 rounded-xl border border-emerald-200 bg-white p-4 dark:border-emerald-800/70 dark:bg-slate-950/50">
           <div className="flex items-center gap-2 text-sm font-semibold text-emerald-800 dark:text-emerald-400">
             <CheckIcon size={16} strokeWidth={2.2} />
             Suggestions ready
@@ -187,7 +193,7 @@ function AiAssistPanel({
       )}
 
       {aiState === "unavailable" && (
-        <div className="flex min-h-[250px] flex-col items-center justify-center pt-4 text-center">
+        <div className="relative z-10 flex min-h-[250px] flex-col items-center justify-center pt-4 text-center">
           <div className="flex size-12 items-center justify-center rounded-2xl bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-400">
             <AlertIcon size={20} />
           </div>

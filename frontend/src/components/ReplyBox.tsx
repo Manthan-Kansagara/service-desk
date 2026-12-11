@@ -2,6 +2,7 @@ import { useId, useState, type FormEvent, type KeyboardEvent } from "react";
 
 import type { UserResponse } from "../api/types";
 import { cx, focusRing } from "../lib/requestOptions";
+import { AmbientStars } from "./AmbientStars";
 import { Avatar } from "./Avatar";
 import { LoaderIcon, SendIcon } from "./icons";
 
@@ -79,12 +80,20 @@ export function ReplyBox({
         />
         <div
           className={cx(
-            "min-w-0 flex-1 rounded-lg border bg-white shadow-sm transition-colors focus-within:ring-2 dark:bg-slate-900",
+            "relative min-w-0 flex-1 overflow-hidden rounded-xl border bg-white/95 shadow-sm backdrop-blur-md transition-all focus-within:ring-2 dark:bg-slate-900/85",
             isInternal
-              ? "border-amber-300 bg-amber-50/25 focus-within:border-amber-500 focus-within:ring-amber-500/20 dark:border-amber-700/80 dark:bg-amber-950/25"
-              : "border-slate-300 focus-within:border-indigo-600 focus-within:ring-indigo-600/20 dark:border-slate-700 dark:focus-within:border-indigo-400 dark:focus-within:ring-indigo-400/20",
+              ? "border-amber-300 bg-gradient-to-br from-amber-50/70 via-white to-orange-50/40 focus-within:border-amber-500 focus-within:ring-amber-500/20 focus-within:shadow-[0_8px_24px_-6px_rgba(245,158,11,0.2)] dark:border-amber-700/80 dark:from-amber-950/35 dark:via-slate-900/85 dark:to-amber-950/25"
+              : "border-slate-300 bg-gradient-to-br from-white via-sky-50/35 to-amber-50/30 focus-within:border-sky-500 focus-within:ring-sky-500/20 focus-within:shadow-[0_8px_24px_-6px_rgba(14,165,233,0.18)] dark:border-slate-700 dark:from-slate-900/85 dark:via-slate-900/85 dark:to-indigo-950/35 dark:focus-within:border-indigo-400 dark:focus-within:ring-indigo-400/20 dark:focus-within:shadow-[0_8px_24px_-6px_rgba(99,102,241,0.2)]",
           )}
         >
+          <div
+            aria-hidden="true"
+            className={cx(
+              "pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent to-transparent",
+              isInternal ? "via-amber-400/80" : "via-sky-400/60 dark:via-indigo-400/60",
+            )}
+          />
+          <AmbientStars variant="card" />
           <label htmlFor={fieldId} className="sr-only">
             Add a comment
           </label>
@@ -103,9 +112,9 @@ export function ReplyBox({
               isInternal ? "Write an internal note (visible to admins only)..." : "Write a reply..."
             }
             aria-describedby={hintId}
-            className="block w-full resize-y rounded-t-lg bg-transparent px-3.5 py-2.5 text-sm leading-relaxed text-slate-900 placeholder:text-slate-400 focus:outline-none disabled:cursor-not-allowed dark:text-slate-100 dark:placeholder:text-slate-500"
+            className="relative z-10 block w-full resize-y rounded-t-xl bg-transparent px-3.5 py-2.5 text-sm leading-relaxed text-slate-900 placeholder:text-slate-400 focus:outline-none disabled:cursor-not-allowed dark:text-slate-100 dark:placeholder:text-slate-500"
           />
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-2 py-2 pl-3.5 dark:border-slate-800">
+          <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100/90 px-2 py-2 pl-3.5 dark:border-slate-800/90">
             <div className="flex flex-wrap items-center gap-4">
               {isAdmin && (
                 <label

@@ -4,6 +4,7 @@ import { Link, NavLink, useNavigate } from "react-router-dom";
 import type { UserResponse, UserRole } from "../api/types";
 import { useAuth } from "../hooks/useAuth";
 import { cx, focusRing } from "../lib/requestOptions";
+import { AmbientStars } from "./AmbientStars";
 import { Avatar } from "./Avatar";
 import { ThemeToggle } from "./ThemeToggle";
 import {
@@ -78,8 +79,8 @@ function NavGroup({
                 cx(
                   "group flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm transition-colors",
                   isActive
-                    ? "bg-indigo-50 font-medium text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300"
-                    : "text-slate-700 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white",
+                    ? "bg-gradient-to-r from-sky-100/90 to-amber-50/75 font-medium text-sky-900 shadow-xs ring-1 ring-sky-200/90 dark:from-indigo-950/80 dark:to-sky-950/50 dark:text-indigo-200 dark:ring-indigo-500/35 dark:shadow-sm dark:shadow-indigo-950/60"
+                    : "text-slate-700 hover:bg-sky-50/70 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800/80 dark:hover:text-white",
                   focusRing,
                 )
               }
@@ -281,11 +282,16 @@ function MobileDrawer({
         aria-labelledby={titleId}
         inert={!open}
         className={cx(
-          "absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col border-r border-slate-200 bg-white shadow-xl transition-transform duration-200 ease-out dark:border-slate-800 dark:bg-slate-900",
+          "absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col overflow-hidden border-r border-slate-200 bg-white/95 shadow-xl backdrop-blur-md transition-transform duration-200 ease-out dark:border-slate-800 dark:bg-slate-900/95",
           open ? "translate-x-0" : "-translate-x-full",
         )}
       >
-        <div className="flex h-14 items-center justify-between border-b border-slate-200 px-4 dark:border-slate-800">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-b from-amber-50/70 via-sky-50/35 to-sky-100/60 dark:from-indigo-500/12 dark:via-transparent dark:to-sky-500/10"
+        />
+        <AmbientStars variant="sidebar" />
+        <div className="relative z-10 flex h-14 items-center justify-between border-b border-slate-200 px-4 dark:border-slate-800">
           <span id={titleId}>
             <Brand />
           </span>
@@ -301,7 +307,7 @@ function MobileDrawer({
             <span className="sr-only">Close navigation</span>
           </button>
         </div>
-        <div className="flex-1 overflow-y-auto px-3 py-5">{children}</div>
+        <div className="relative z-10 flex-1 overflow-y-auto px-3 py-5">{children}</div>
       </div>
     </div>
   );
@@ -320,7 +326,7 @@ export function Layout({ children }: { children: ReactNode }) {
   };
 
   return (
-    <div className="min-h-dvh bg-slate-50 bg-[radial-gradient(ellipse_at_top,rgba(99,102,241,0.06),transparent_60%)] font-sans text-sm text-slate-900 antialiased dark:bg-slate-950 dark:bg-[radial-gradient(ellipse_at_top,rgba(99,102,241,0.16),transparent_60%)] dark:text-slate-100">
+    <div className="min-h-dvh bg-slate-50 bg-[radial-gradient(ellipse_at_top_right,rgba(251,191,36,0.14),transparent_48%),radial-gradient(ellipse_at_top_left,rgba(56,189,248,0.14),transparent_55%)] font-sans text-sm text-slate-900 antialiased dark:bg-slate-950 dark:bg-[radial-gradient(ellipse_at_top_left,rgba(99,102,241,0.18),transparent_55%),radial-gradient(ellipse_at_bottom_right,rgba(14,165,233,0.12),transparent_55%)] dark:text-slate-100">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-white focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-indigo-700 focus:shadow-md focus:ring-2 focus:ring-indigo-600 dark:focus:bg-slate-900 dark:focus:text-indigo-300"
@@ -328,11 +334,16 @@ export function Layout({ children }: { children: ReactNode }) {
         Skip to content
       </a>
 
-      <aside className="fixed inset-y-0 left-0 z-20 hidden w-60 flex-col border-r border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 lg:flex">
-        <div className="flex h-14 items-center border-b border-slate-200 px-5 dark:border-slate-800">
+      <aside className="fixed inset-y-0 left-0 z-20 hidden w-60 flex-col overflow-hidden border-r border-slate-200 bg-white/95 backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/95 lg:flex">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-b from-amber-50/70 via-sky-50/35 to-sky-100/60 dark:from-indigo-500/12 dark:via-transparent dark:to-sky-500/10"
+        />
+        <AmbientStars variant="sidebar" />
+        <div className="relative z-10 flex h-14 items-center border-b border-slate-200 px-5 dark:border-slate-800">
           <Brand />
         </div>
-        <div className="flex-1 overflow-y-auto px-3 py-5">
+        <div className="relative z-10 flex-1 overflow-y-auto px-3 py-5">
           <SidebarNav isAdmin={isAdmin} />
         </div>
       </aside>

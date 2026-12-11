@@ -10,3 +10,61 @@
     color-scheme: dark;
   }
 }
+
+@keyframes star-twinkle {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: 0.95;
+    transform: scale(1.15);
+  }
+}
+
+@keyframes star-drift {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) scale(0.8);
+  }
+  20%,
+  80% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(10px, -22px, 0) scale(1.1);
+  }
+}
+
+@keyframes sky-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(8px, -6px, 0) scale(1.04);
+  }
+}
+
+.ambient-star-twinkle {
+  animation: star-twinkle var(--star-duration, 4s) ease-in-out var(--star-delay, 0s) infinite;
+}
+
+.ambient-star-drift {
+  animation: star-drift var(--star-duration, 7s) ease-in-out var(--star-delay, 0s) infinite;
+}
+
+.ambient-sky-float {
+  animation: sky-float 11s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ambient-star-twinkle,
+  .ambient-star-drift,
+  .ambient-sky-float {
+    animation: none;
+    opacity: 0.55;
+  }
+}

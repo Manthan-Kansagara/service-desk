@@ -129,4 +129,25 @@ describe("Night mode theme toggle", () => {
     expect(document.documentElement.classList.contains("dark")).toBe(true);
     expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe("dark");
   });
+
+  it("renders night stars only in dark mode and daylight sky wisps in light mode, both aria-hidden", () => {
+    mockMatchMedia(false);
+    const { container } = renderRoute("/login");
+
+    const starLayers = Array.from(container.querySelectorAll('[aria-hidden="true"]')).filter(
+      (node) => node.querySelector(".ambient-star-twinkle, .ambient-star-drift") !== null,
+    );
+    expect(starLayers.length).toBeGreaterThan(0);
+    for (const layer of starLayers) {
+      expect(layer).toHaveClass("pointer-events-none", "hidden", "dark:block");
+    }
+
+    const skyLayers = Array.from(container.querySelectorAll('[aria-hidden="true"]')).filter(
+      (node) => node.querySelector(".ambient-sky-float") !== null,
+    );
+    expect(skyLayers.length).toBeGreaterThan(0);
+    for (const layer of skyLayers) {
+      expect(layer).toHaveClass("pointer-events-none", "block", "dark:hidden");
+    }
+  });
 });
