@@ -29,6 +29,13 @@ export const STATUS_LABEL: Record<RequestStatus, string> = {
   closed: "Closed",
 };
 
+export const STATUS_BAR: Record<RequestStatus, string> = {
+  open: "bg-sky-500",
+  in_progress: "bg-amber-500",
+  resolved: "bg-emerald-500",
+  closed: "bg-slate-400",
+};
+
 export const PRIORITY_BAR: Record<RequestPriority, string> = {
   low: "bg-slate-300",
   medium: "bg-blue-500",
@@ -104,4 +111,24 @@ export function initials(name: string): string {
     ((parts[0]?.[0] ?? "") + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase() ||
     "?"
   );
+}
+
+export function formatDuration(hours: number): string {
+  if (hours < 1) return `${Math.max(1, Math.round(hours * 60))}m`;
+  if (hours < 48) return `${Number(hours.toFixed(1))}h`;
+  return `${Number((hours / 24).toFixed(1))}d`;
+}
+
+export function percent(part: number, total: number): number {
+  return total > 0 ? Math.round((part / total) * 100) : 0;
+}
+
+export function utcDayLabel(
+  date: string,
+  opts: Intl.DateTimeFormatOptions = { month: "short", day: "numeric" },
+): string {
+  return new Date(`${date}T00:00:00Z`).toLocaleDateString(undefined, {
+    ...opts,
+    timeZone: "UTC",
+  });
 }

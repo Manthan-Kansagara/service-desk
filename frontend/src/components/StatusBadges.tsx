@@ -88,6 +88,19 @@ export function PriorityBadge({
   );
 }
 
+export function CategoryIcon({
+  category,
+  size = 12,
+  className = "text-slate-500",
+}: {
+  category: RequestCategory;
+  size?: number;
+  className?: string;
+}) {
+  const Icon = CATEGORY_ICON[category];
+  return <Icon size={size} className={className} />;
+}
+
 export function CategoryTag({
   category,
   className,
@@ -95,7 +108,6 @@ export function CategoryTag({
   category: RequestCategory;
   className?: string;
 }) {
-  const Icon = CATEGORY_ICON[category];
   return (
     <span
       className={cx(
@@ -103,7 +115,7 @@ export function CategoryTag({
         className,
       )}
     >
-      <Icon size={12} className="text-slate-500" />
+      <CategoryIcon category={category} size={12} className="text-slate-500" />
       {CATEGORY_LABEL[category]}
     </span>
   );

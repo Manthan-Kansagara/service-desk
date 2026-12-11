@@ -21,17 +21,27 @@ This document defines the visual tokens, layout structure, and component convent
 ## Status, Priority, and Category Badges
 
 - **Status (`StatusBadge`, pill with 6px indicator dot)**
-  - `open`: `bg-sky-50 text-sky-800 ring-sky-200` (dot `bg-sky-500`)
-  - `in_progress`: `bg-amber-50 text-amber-800 ring-amber-200` (dot `bg-amber-500`)
-  - `resolved`: `bg-emerald-50 text-emerald-800 ring-emerald-200` (dot `bg-emerald-500`)
-  - `closed`: `bg-slate-100 text-slate-700 ring-slate-200` (dot `bg-slate-400`)
+  - `open`: `bg-sky-50 text-sky-800 ring-sky-200` (dot / `STATUS_BAR`: `bg-sky-500`)
+  - `in_progress`: `bg-amber-50 text-amber-800 ring-amber-200` (dot / `STATUS_BAR`: `bg-amber-500`)
+  - `resolved`: `bg-emerald-50 text-emerald-800 ring-emerald-200` (dot / `STATUS_BAR`: `bg-emerald-500`)
+  - `closed`: `bg-slate-100 text-slate-700 ring-slate-200` (dot / `STATUS_BAR`: `bg-slate-400`)
 - **Priority (`PriorityBadge` + 3px left row accent bar)**
-  - `low`: pill `bg-slate-100 text-slate-700 ring-slate-200`, bar `bg-slate-300`, 1 active level bar
+  - `low`: pill `bg-slate-100 text-slate-700 ring-slate-200`, row bar `bg-slate-300` (dashboard breakdown bar `bg-slate-400`), 1 active level bar
   - `medium`: pill `bg-blue-50 text-blue-800 ring-blue-200`, bar `bg-blue-500`, 2 active level bars
   - `high`: pill `bg-orange-50 text-orange-800 ring-orange-200`, bar `bg-orange-500`, 3 active level bars
   - `urgent`: pill `bg-red-100 text-red-800 ring-red-300 font-semibold`, bar `bg-red-600`, 3 active level bars
 - **Category (`CategoryTag`)**
   - `rounded-md border border-slate-200 bg-white px-1.5 py-0.5 text-xs text-slate-600` with a 12px inline category SVG icon
+
+## Dashboard Cards & 14-Day Trend Chart
+
+- **KPI Cards (`KpiCard`):** 4-column grid (`@container`, `@lg:grid-cols-2 @3xl:grid-cols-4`), `tabular-nums` metric value (`text-3xl font-semibold`), optional status accent dot, and muted sentence styling (`text-sm text-slate-500`) when `avg_resolution_hours` is `null` (`"No resolved requests yet"`).
+- **Breakdown Cards (`BreakdownCard`):** 3-column grid (`@3xl:grid-cols-3`) using `STATUS_BAR`, priority fills (`bg-slate-400` for `low`), and `bg-slate-600` with category icons for category rows.
+- **14-Day Trend Chart (`RequestsTrendChart`):** Pure HTML + Tailwind bars (`h-[160px]` plot area) inside an isolated `overflow-x-auto` wrapper so phone viewports scroll only the chart box instead of overflowing the page.
+  - Today's bar (non-zero): `bg-indigo-600`
+  - Past non-zero days: `bg-indigo-200` with `bg-indigo-300` hover/focus state
+  - Zero-count days: thin `2px` bar (`bg-slate-200`) so empty days remain grounded on the baseline without tall blocks
+  - Tooltip & keyboard focus: `tabIndex={0}` bar wrappers with `aria-label` summaries and dark tooltip (`bg-slate-900 text-white`) on hover/focus.
 
 ## Typography & Spacing
 

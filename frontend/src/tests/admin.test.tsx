@@ -117,12 +117,54 @@ describe("Frontend admin screens", () => {
     const user = await loginAs(ADMIN_USER.email, "/admin/dashboard");
     expect(await screen.findByRole("alert")).toHaveTextContent("Stats unavailable");
 
-    await user.click(screen.getByRole("button", { name: /try again/i }));
-    expect(
-      await screen.findByRole("heading", { name: "Operations Dashboard" }),
-    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /retry/i }));
+    expect(await screen.findByRole("heading", { name: "Dashboard" })).toBeInTheDocument();
     expect(screen.getByText("3.5h")).toBeInTheDocument();
-    expect(screen.getByText("5")).toBeInTheDocument();
+    expect(screen.getByText("Total requests").closest("div")).toHaveTextContent("5");
+    expect(screen.getByLabelText(/Dec 14: 2 requests \(today\)/i)).toBeInTheDocument();
+  });
+
+  it("shows empty resolution fallback and thin zero-count bars when no requests are resolved", async () => {
+    let resolveStats!: (value: Response) => void;
+    const statsPromise = new Promise<Response>((resolve) => {
+      resolveStats = resolve;
+    });
+
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = String(input);
+      if (url.endsWith("/auth/login")) {
+        return Promise.resolve(jsonResponse({ access_token: "jwt", token_type: "bearer" }));
+      }
+      if (url.endsWith("/auth/me")) {
+        return Promise.resolve(jsonResponse(ADMIN_USER));
+      }
+      if (url.endsWith("/api/v1/dashboard/stats")) {
+        return statsPromise;
+      }
+      return Promise.resolve(jsonResponse({}, 404));
+    });
+
+    await loginAs(ADMIN_USER.email, "/admin/dashboard");
+    expect(await screen.findByLabelText("Loading dashboard")).toHaveAttribute("aria-busy", "true");
+
+    resolveStats(
+      jsonResponse({
+        total_requests: 1,
+        by_status: { open: 1, in_progress: 0, resolved: 0, closed: 0 },
+        by_priority: { low: 0, medium: 1, high: 0, urgent: 0 },
+        by_category: { hardware: 0, software: 1, access: 0, network: 0, other: 0 },
+        avg_resolution_hours: null,
+        created_last_14_days: Array.from({ length: 14 }, (_, idx) => ({
+          date: `2026-12-${String(idx + 1).padStart(2, "0")}`,
+          count: idx === 13 ? 1 : 0,
+        })),
+      }),
+    );
+
+    expect(await screen.findByText("No resolved requests yet")).toBeInTheDocument();
+    const zeroDayTrigger = screen.getByLabelText(/Dec 1: 0 requests/i);
+    const zeroBar = zeroDayTrigger.querySelector("span");
+    expect(zeroBar).toHaveStyle({ height: "2px" });
   });
 
   it("lists users, disables self controls, and deactivates another user", async () => {

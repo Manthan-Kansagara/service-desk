@@ -1,171 +1,163 @@
 import { ApiError } from "../api/client";
+import type {
+  DashboardStatsResponse,
+  RequestCategory,
+  RequestPriority,
+  RequestStatus,
+} from "../api/types";
+import { BreakdownCard, type BreakdownItem } from "../components/BreakdownCard";
+import { ErrorState } from "../components/ErrorState";
+import { KpiCard } from "../components/KpiCard";
+import { RequestsTrendChart } from "../components/RequestsTrendChart";
+import { CategoryIcon } from "../components/StatusBadges";
 import { useDashboardStatsQuery } from "../hooks/useAdmin";
+import {
+  CATEGORY_LABEL,
+  PRIORITY_BAR,
+  PRIORITY_LABEL,
+  STATUS_BAR,
+  STATUS_LABEL,
+  formatDuration,
+  percent,
+} from "../lib/requestOptions";
 
-interface BreakdownCardProps {
-  title: string;
-  data: Record<string, number>;
-  total: number;
-  barColor: string;
+const STATUS_ORDER: RequestStatus[] = ["open", "in_progress", "resolved", "closed"];
+const PRIORITY_ORDER: RequestPriority[] = ["urgent", "high", "medium", "low"];
+const CATEGORY_ORDER: RequestCategory[] = ["hardware", "software", "access", "network", "other"];
+
+const PRIORITY_FILL: Record<RequestPriority, string> = {
+  ...PRIORITY_BAR,
+  low: "bg-slate-400",
+};
+
+function DashboardSkeleton() {
+  return (
+    <div className="flex flex-col gap-4 sm:gap-6" aria-busy="true" aria-label="Loading dashboard">
+      <div className="grid grid-cols-1 gap-4 @lg:grid-cols-2 @3xl:grid-cols-4">
+        {Array.from({ length: 4 }, (_, i) => (
+          <div
+            key={i}
+            className="h-28 animate-pulse rounded-xl border border-slate-200 bg-white p-5"
+          >
+            <div className="h-3 w-24 rounded bg-slate-200" />
+            <div className="mt-4 h-7 w-16 rounded bg-slate-200" />
+          </div>
+        ))}
+      </div>
+      <div className="grid grid-cols-1 gap-4 @3xl:grid-cols-3">
+        {Array.from({ length: 3 }, (_, i) => (
+          <div key={i} className="h-56 animate-pulse rounded-xl border border-slate-200 bg-white" />
+        ))}
+      </div>
+      <div className="h-64 animate-pulse rounded-xl border border-slate-200 bg-white" />
+    </div>
+  );
 }
 
-function BreakdownCard({ title, data, total, barColor }: BreakdownCardProps) {
-  const entries = Object.entries(data);
+function DashboardContent({ stats }: { stats: DashboardStatsResponse }) {
+  const total = stats.total_requests;
+  const open = stats.by_status.open ?? 0;
+  const inProgress = stats.by_status.in_progress ?? 0;
+
+  const statusItems: BreakdownItem[] = STATUS_ORDER.map((status) => ({
+    key: status,
+    label: STATUS_LABEL[status],
+    count: stats.by_status[status] ?? 0,
+    barClass: STATUS_BAR[status],
+  }));
+
+  const priorityItems: BreakdownItem[] = PRIORITY_ORDER.map((priority) => ({
+    key: priority,
+    label: PRIORITY_LABEL[priority],
+    count: stats.by_priority[priority] ?? 0,
+    barClass: PRIORITY_FILL[priority],
+  }));
+
+  const categoryItems: BreakdownItem[] = CATEGORY_ORDER.map((category) => ({
+    key: category,
+    label: CATEGORY_LABEL[category],
+    count: stats.by_category[category] ?? 0,
+    barClass: "bg-slate-600",
+    icon: <CategoryIcon category={category} size={14} className="shrink-0 text-slate-500" />,
+  }));
 
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-      <h2 className="text-base font-semibold text-slate-900">{title}</h2>
-      <ul className="mt-4 space-y-3">
-        {entries.map(([label, count]) => {
-          const pct = total > 0 ? Math.round((count / total) * 100) : 0;
-          return (
-            <li key={label} className="space-y-1">
-              <div className="flex items-center justify-between text-xs font-medium text-slate-700">
-                <span className="capitalize">{label.replace("_", " ")}</span>
-                <span>
-                  {count} ({pct}%)
-                </span>
-              </div>
-              <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
-                <div className={`h-full rounded-full ${barColor}`} style={{ width: `${pct}%` }} />
-              </div>
-            </li>
-          );
-        })}
-      </ul>
-    </section>
+    <div className="flex flex-col gap-4 sm:gap-6">
+      <dl className="grid grid-cols-1 gap-4 @lg:grid-cols-2 @3xl:grid-cols-4">
+        <KpiCard label="Total requests" value={total} hint="All time" />
+        <KpiCard
+          label="Open queue"
+          accent={STATUS_BAR.open}
+          value={open}
+          hint={`${percent(open, total)}% of all requests`}
+        />
+        <KpiCard
+          label="In progress"
+          accent={STATUS_BAR.in_progress}
+          value={inProgress}
+          hint={`${percent(inProgress, total)}% of all requests`}
+        />
+        {stats.avg_resolution_hours === null ? (
+          <KpiCard
+            label="Avg resolution time"
+            accent={STATUS_BAR.resolved}
+            value="No resolved requests yet"
+            muted
+          />
+        ) : (
+          <KpiCard
+            label="Avg resolution time"
+            accent={STATUS_BAR.resolved}
+            value={formatDuration(stats.avg_resolution_hours)}
+            hint="From created to resolved"
+          />
+        )}
+      </dl>
+
+      <div className="grid grid-cols-1 gap-4 @3xl:grid-cols-3">
+        <BreakdownCard title="By status" items={statusItems} total={total} />
+        <BreakdownCard title="By priority" items={priorityItems} total={total} />
+        <BreakdownCard title="By category" items={categoryItems} total={total} />
+      </div>
+
+      <RequestsTrendChart data={stats.created_last_14_days} />
+    </div>
   );
 }
 
 export function AdminDashboardPage() {
   const statsQuery = useDashboardStatsQuery();
 
-  if (statsQuery.isLoading) {
-    return (
-      <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-600">
-        Loading dashboard metrics...
-      </div>
-    );
-  }
-
-  if (statsQuery.isError || !statsQuery.data) {
-    return (
-      <div
-        role="alert"
-        className="flex flex-col items-center gap-3 rounded-xl border border-rose-200 bg-rose-50 p-6 text-center text-sm text-rose-800"
-      >
-        <p>
-          {statsQuery.error instanceof ApiError
-            ? statsQuery.error.message
-            : "Unable to load dashboard stats."}
-        </p>
-        <button
-          type="button"
-          onClick={() => void statsQuery.refetch()}
-          className="rounded-lg border border-rose-300 bg-white px-3 py-1.5 font-medium text-rose-800"
-        >
-          Try again
-        </button>
-      </div>
-    );
-  }
-
-  const stats = statsQuery.data;
-  const maxDaily = Math.max(1, ...stats.created_last_14_days.map((day) => day.count));
-
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900">Operations Dashboard</h1>
-        <p className="text-sm text-slate-600">
-          Live service request volume, resolution speed, and queue breakdown.
+    <div className="@container flex min-w-0 flex-col gap-6">
+      <header className="flex flex-col gap-1">
+        <h1 className="text-balance text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">
+          Dashboard
+        </h1>
+        <p className="text-pretty text-sm leading-relaxed text-slate-600">
+          Request volume, resolution speed and how the queue breaks down.
         </p>
-      </div>
+      </header>
 
-      <section aria-label="Summary metrics" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-          <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
-            Total Requests
-          </p>
-          <p className="mt-2 text-3xl font-bold text-slate-900">{stats.total_requests}</p>
-        </div>
+      {statsQuery.isLoading && <DashboardSkeleton />}
 
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-          <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Open Queue</p>
-          <p className="mt-2 text-3xl font-bold text-sky-700">{stats.by_status.open ?? 0}</p>
-        </div>
-
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-          <p className="text-xs font-medium uppercase tracking-wide text-slate-500">In Progress</p>
-          <p className="mt-2 text-3xl font-bold text-amber-700">
-            {stats.by_status.in_progress ?? 0}
-          </p>
-        </div>
-
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-          <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
-            Avg Resolution Time
-          </p>
-          <p className="mt-2 text-3xl font-bold text-emerald-700">
-            {stats.avg_resolution_hours !== null ? `${stats.avg_resolution_hours}h` : "—"}
-          </p>
-        </div>
-      </section>
-
-      {stats.total_requests === 0 && (
-        <div className="rounded-xl border border-slate-200 bg-white p-6 text-center text-sm text-slate-600">
-          No requests have been submitted yet. Charts will populate once tickets arrive.
+      {statsQuery.isError && (
+        <div className="rounded-xl border border-slate-200 bg-white shadow-sm">
+          <ErrorState
+            title="Couldn't load dashboard"
+            description={
+              statsQuery.error instanceof ApiError
+                ? statsQuery.error.message
+                : "Unable to load dashboard stats."
+            }
+            onRetry={() => void statsQuery.refetch()}
+          />
         </div>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        <BreakdownCard
-          title="By Status"
-          data={stats.by_status}
-          total={stats.total_requests}
-          barColor="bg-slate-800"
-        />
-        <BreakdownCard
-          title="By Priority"
-          data={stats.by_priority}
-          total={stats.total_requests}
-          barColor="bg-amber-600"
-        />
-        <BreakdownCard
-          title="By Category"
-          data={stats.by_category}
-          total={stats.total_requests}
-          barColor="bg-sky-600"
-        />
-      </div>
-
-      <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 className="text-base font-semibold text-slate-900">
-          Requests Created (Last 14 Days, UTC)
-        </h2>
-        <div className="mt-4 flex h-44 items-end gap-1.5 overflow-x-auto pt-4">
-          {stats.created_last_14_days.map((day) => {
-            const heightPct =
-              day.count > 0 ? Math.max(8, Math.round((day.count / maxDaily) * 100)) : 2;
-            const shortLabel = day.date.slice(5);
-            return (
-              <div
-                key={day.date}
-                className="flex min-w-[2.2rem] flex-1 flex-col items-center gap-1"
-              >
-                <span className="text-[11px] font-medium text-slate-600">{day.count}</span>
-                <div className="flex h-28 w-full items-end rounded bg-slate-100 p-0.5">
-                  <div
-                    title={`${day.date}: ${day.count}`}
-                    className={`w-full rounded ${day.count > 0 ? "bg-slate-900" : "bg-slate-200"}`}
-                    style={{ height: `${heightPct}%` }}
-                  />
-                </div>
-                <span className="text-[10px] text-slate-500">{shortLabel}</span>
-              </div>
-            );
-          })}
-        </div>
-      </section>
+      {!statsQuery.isLoading && !statsQuery.isError && statsQuery.data && (
+        <DashboardContent stats={statsQuery.data} />
+      )}
     </div>
   );
 }
