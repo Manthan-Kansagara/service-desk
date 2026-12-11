@@ -12,6 +12,8 @@ import {
   CATEGORY_OPTIONS,
   PRIORITY_OPTIONS,
   STATUS_OPTIONS,
+  cx,
+  focusRing,
   formatDateTime,
   relativeTime,
   selectClass,
@@ -24,6 +26,7 @@ export interface RequestMetaPanelProps {
   request: ServiceRequest;
   editable: boolean;
   admins: UserResponse[];
+  currentUserId?: string;
   updating?: boolean;
   error?: string | null;
   onUpdate?: (patch: RequestUpdateInput) => void;
@@ -101,6 +104,7 @@ export function RequestMetaPanel({
   request,
   editable,
   admins,
+  currentUserId,
   updating = false,
   error = null,
   onUpdate,
@@ -173,16 +177,31 @@ export function RequestMetaPanel({
 
         <Row label="Assignee" htmlFor={editable ? ids.assignee : undefined}>
           {editable ? (
-            <Select
-              id={ids.assignee}
-              value={request.assigned_to ?? UNASSIGNED}
-              disabled={updating}
-              onChange={(value) => update({ assigned_to: value === UNASSIGNED ? null : value })}
-              options={[
-                { value: UNASSIGNED, label: "Unassigned" },
-                ...admins.map((admin) => ({ value: admin.id, label: admin.full_name })),
-              ]}
-            />
+            <div className="flex flex-col items-start gap-1.5">
+              <Select
+                id={ids.assignee}
+                value={request.assigned_to ?? UNASSIGNED}
+                disabled={updating}
+                onChange={(value) => update({ assigned_to: value === UNASSIGNED ? null : value })}
+                options={[
+                  { value: UNASSIGNED, label: "Unassigned" },
+                  ...admins.map((admin) => ({ value: admin.id, label: admin.full_name })),
+                ]}
+              />
+              {currentUserId && request.assigned_to !== currentUserId && (
+                <button
+                  type="button"
+                  disabled={updating}
+                  onClick={() => update({ assigned_to: currentUserId })}
+                  className={cx(
+                    "rounded text-xs font-medium text-indigo-700 hover:text-indigo-800 disabled:cursor-not-allowed disabled:opacity-60",
+                    focusRing,
+                  )}
+                >
+                  Assign to me
+                </button>
+              )}
+            </div>
           ) : (
             <span className="flex min-w-0 items-center gap-2">
               <Avatar name={resolvedAdminName} size="xs" decorative />

@@ -436,4 +436,167 @@ describe("Frontend admin screens", () => {
     expect(screen.getByText("Internal note")).toBeInTheDocument();
     expect(screen.getByText(/added an internal note/i)).toBeInTheDocument();
   });
+
+  it("supports queue filter tabs and one-click assign to me on /admin/requests", async () => {
+    const requestedUrls: string[] = [];
+    let requests: ServiceRequest[] = [
+      {
+        id: "req-unassigned",
+        title: "Need Adobe license",
+        description: "Install Illustrator on new Mac.",
+        category: "software",
+        priority: "urgent",
+        status: "open",
+        created_by: "user-1",
+        assigned_to: null,
+        resolved_at: null,
+        created_at: "2026-12-11T00:00:00Z",
+        updated_at: "2026-12-11T00:00:00Z",
+      },
+      {
+        id: "req-mine",
+        title: "Keyboard replacement",
+        description: "Spacebar is sticking.",
+        category: "hardware",
+        priority: "medium",
+        status: "in_progress",
+        created_by: "user-1",
+        assigned_to: ADMIN_USER.id,
+        resolved_at: null,
+        created_at: "2026-12-10T00:00:00Z",
+        updated_at: "2026-12-10T00:00:00Z",
+      },
+    ];
+
+    vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
+      const url = String(input);
+      const method = init?.method ?? "GET";
+      if (url.endsWith("/auth/login")) {
+        return Promise.resolve(jsonResponse({ access_token: "jwt", token_type: "bearer" }));
+      }
+      if (url.endsWith("/auth/me")) {
+        return Promise.resolve(jsonResponse(ADMIN_USER));
+      }
+      if (url.includes("/api/v1/users")) {
+        return Promise.resolve(
+          jsonResponse({ items: [ADMIN_USER], total: 1, limit: 100, offset: 0 }),
+        );
+      }
+      if (url.endsWith("/api/v1/requests/req-unassigned") && method === "PATCH") {
+        const body = JSON.parse(String(init?.body ?? "{}")) as { assigned_to?: string | null };
+        requests = requests.map((item) =>
+          item.id === "req-unassigned" ? { ...item, assigned_to: body.assigned_to ?? null } : item,
+        );
+        return Promise.resolve(jsonResponse(requests[0]));
+      }
+      if (url.includes("/api/v1/requests")) {
+        requestedUrls.push(url);
+        const parsed = new URL(url, "http://localhost");
+        let filtered = [...requests];
+        if (parsed.searchParams.get("unassigned") === "true") {
+          filtered = filtered.filter((item) => item.assigned_to === null);
+        } else if (parsed.searchParams.get("assigned_to")) {
+          const target = parsed.searchParams.get("assigned_to");
+          filtered = filtered.filter((item) => item.assigned_to === target);
+        }
+        if (parsed.searchParams.get("priority")) {
+          const target = parsed.searchParams.get("priority");
+          filtered = filtered.filter((item) => item.priority === target);
+        }
+        return Promise.resolve(
+          jsonResponse({ items: filtered, total: filtered.length, limit: 10, offset: 0 }),
+        );
+      }
+      return Promise.resolve(jsonResponse({}, 404));
+    });
+
+    const user = await loginAs(ADMIN_USER.email, "/admin/requests");
+    expect(await screen.findByText("Need Adobe license")).toBeInTheDocument();
+    expect(screen.getByText("Keyboard replacement")).toBeInTheDocument();
+
+    expect(screen.getByRole("button", { name: "All" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Unassigned" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Assigned to me" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Urgent" })).toBeInTheDocument();
+
+    const assignButtons = screen.getAllByRole("button", { name: "Assign to me" });
+    expect(assignButtons).toHaveLength(1);
+
+    await user.click(screen.getByRole("button", { name: "Unassigned" }));
+    await waitFor(() => {
+      expect(requestedUrls.some((u) => u.includes("unassigned=true"))).toBe(true);
+    });
+    expect(screen.getByText("Need Adobe license")).toBeInTheDocument();
+    expect(screen.queryByText("Keyboard replacement")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Assigned to me" }));
+    await waitFor(() => {
+      expect(requestedUrls.some((u) => u.includes(`assigned_to=${ADMIN_USER.id}`))).toBe(true);
+    });
+    expect(screen.getByText("Keyboard replacement")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Urgent" }));
+    await waitFor(() => {
+      expect(requestedUrls.some((u) => u.includes("priority=urgent"))).toBe(true);
+    });
+    expect(screen.getByText("Need Adobe license")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Assign to me" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("button", { name: "Assign to me" })).not.toBeInTheDocument();
+    });
+  });
+
+  it("shows one-click assign to me on RequestDetailPage until assigned to current admin", async () => {
+    let requestItem: ServiceRequest = {
+      id: "req-detail-1",
+      title: "Printer jam on floor 3",
+      description: "Paper tray sensor stuck.",
+      category: "hardware",
+      priority: "medium",
+      status: "open",
+      created_by: "user-1",
+      assigned_to: null,
+      resolved_at: null,
+      created_at: "2026-12-11T00:00:00Z",
+      updated_at: "2026-12-11T00:00:00Z",
+    };
+
+    vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
+      const url = String(input);
+      const method = init?.method ?? "GET";
+      if (url.endsWith("/auth/login")) {
+        return Promise.resolve(jsonResponse({ access_token: "jwt", token_type: "bearer" }));
+      }
+      if (url.endsWith("/auth/me")) {
+        return Promise.resolve(jsonResponse(ADMIN_USER));
+      }
+      if (url.includes("/api/v1/users")) {
+        return Promise.resolve(
+          jsonResponse({ items: [ADMIN_USER], total: 1, limit: 100, offset: 0 }),
+        );
+      }
+      if (url.includes("/comments") || url.includes("/activity")) {
+        return Promise.resolve(jsonResponse({ items: [], total: 0, limit: 100, offset: 0 }));
+      }
+      if (url.endsWith("/api/v1/requests/req-detail-1") && method === "PATCH") {
+        const body = JSON.parse(String(init?.body ?? "{}")) as { assigned_to?: string | null };
+        requestItem = { ...requestItem, assigned_to: body.assigned_to ?? null };
+        return Promise.resolve(jsonResponse(requestItem));
+      }
+      if (url.endsWith("/api/v1/requests/req-detail-1")) {
+        return Promise.resolve(jsonResponse(requestItem));
+      }
+      return Promise.resolve(jsonResponse({}, 404));
+    });
+
+    const user = await loginAs(ADMIN_USER.email, "/requests/req-detail-1");
+    const assignButton = await screen.findByRole("button", { name: "Assign to me" });
+    await user.click(assignButton);
+
+    await waitFor(() => {
+      expect(screen.getByLabelText("Assignee")).toHaveValue(ADMIN_USER.id);
+    });
+    expect(screen.queryByRole("button", { name: "Assign to me" })).not.toBeInTheDocument();
+  });
 });

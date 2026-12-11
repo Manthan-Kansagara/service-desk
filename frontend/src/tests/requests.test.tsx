@@ -91,6 +91,8 @@ describe("Frontend request workflows", () => {
         (_, node) => node?.tagName === "P" && node.textContent === "Showing 1–1 of 1",
       ),
     ).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Queue filters" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Assign to me" })).not.toBeInTheDocument();
   });
 
   it("shows empty, filtered empty, and error states", async () => {

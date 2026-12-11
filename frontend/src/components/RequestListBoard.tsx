@@ -3,7 +3,8 @@ import { Link } from "react-router-dom";
 
 import { ApiError } from "../api/client";
 import type { UserResponse } from "../api/types";
-import { useRequestsQuery } from "../hooks/useRequests";
+import { useAuth } from "../hooks/useAuth";
+import { useQuickUpdateRequestMutation, useRequestsQuery } from "../hooks/useRequests";
 import { cx, focusRing } from "../lib/requestOptions";
 import { EmptyState } from "./EmptyState";
 import { ErrorState } from "./ErrorState";
@@ -11,9 +12,12 @@ import { Pagination } from "./Pagination";
 import { RequestRow } from "./RequestRow";
 import { RequestsToolbar, type RequestFiltersState } from "./RequestsToolbar";
 import { SkeletonRows } from "./SkeletonRows";
+import { useToast } from "./ToastProvider";
 import { PlusIcon, SearchIcon } from "./icons";
 
 const PAGE_SIZE = 10;
+
+type QueueTab = "all" | "unassigned" | "mine" | "urgent";
 
 const INITIAL_FILTERS: RequestFiltersState = {
   search: "",
@@ -37,14 +41,19 @@ export function RequestListBoard({
   admins = [],
   showAssigneeFilter = false,
 }: RequestListBoardProps) {
+  const { user } = useAuth();
+  const { showToast } = useToast();
+  const quickUpdateMutation = useQuickUpdateRequestMutation();
   const [filters, setFilters] = useState<RequestFiltersState>(INITIAL_FILTERS);
   const [offset, setOffset] = useState(0);
 
+  const isUnassignedFilter = filters.assignedTo === "__unassigned__";
   const { data, isLoading, isError, error, refetch } = useRequestsQuery({
     status: filters.status,
     priority: filters.priority,
     category: filters.category,
-    assigned_to: filters.assignedTo || undefined,
+    assigned_to: isUnassignedFilter ? undefined : filters.assignedTo || undefined,
+    unassigned: isUnassignedFilter ? true : undefined,
     q: filters.search,
     sort: filters.sort,
     limit: PAGE_SIZE,
@@ -63,6 +72,62 @@ export function RequestListBoard({
     }));
     setOffset(0);
   };
+
+  const handleSelectQueueTab = (tab: QueueTab) => {
+    setFilters((prev) => {
+      const base = { ...INITIAL_FILTERS, sort: prev.sort };
+      if (tab === "unassigned") {
+        return { ...base, assignedTo: "__unassigned__" };
+      }
+      if (tab === "mine") {
+        return { ...base, assignedTo: user?.id ?? "" };
+      }
+      if (tab === "urgent") {
+        return { ...base, priority: "urgent" };
+      }
+      return base;
+    });
+    setOffset(0);
+  };
+
+  const handleAssignToMe = async (requestId: string) => {
+    if (!user) return;
+    try {
+      await quickUpdateMutation.mutateAsync({
+        requestId,
+        payload: { assigned_to: user.id },
+      });
+      showToast("success", "Assigned to you.");
+    } catch (err) {
+      showToast("error", err instanceof ApiError ? err.message : "Could not assign request.");
+    }
+  };
+
+  const activeQueueTab: QueueTab | null = (() => {
+    if (filters.status !== "" || filters.category !== "") {
+      return null;
+    }
+    if (filters.assignedTo === "__unassigned__" && filters.priority === "") {
+      return "unassigned";
+    }
+    if (user?.id && filters.assignedTo === user.id && filters.priority === "") {
+      return "mine";
+    }
+    if (filters.priority === "urgent" && filters.assignedTo === "") {
+      return "urgent";
+    }
+    if (filters.assignedTo === "" && filters.priority === "") {
+      return "all";
+    }
+    return null;
+  })();
+
+  const queueTabs: Array<{ id: QueueTab; label: string }> = [
+    { id: "all", label: "All" },
+    { id: "unassigned", label: "Unassigned" },
+    { id: "mine", label: "Assigned to me" },
+    { id: "urgent", label: "Urgent" },
+  ];
 
   const adminNameById = new Map(admins.map((admin) => [admin.id, admin.full_name]));
   const total = data?.total ?? 0;
@@ -96,6 +161,31 @@ export function RequestListBoard({
         </Link>
       </div>
 
+      {showAssigneeFilter && (
+        <div role="group" aria-label="Queue filters" className="flex flex-wrap items-center gap-2">
+          {queueTabs.map((tab) => {
+            const active = activeQueueTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => handleSelectQueueTab(tab.id)}
+                className={cx(
+                  "rounded-lg px-3 py-1.5 text-sm font-medium transition-colors",
+                  active
+                    ? "bg-indigo-50 text-indigo-700 ring-1 ring-inset ring-indigo-200"
+                    : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900",
+                  focusRing,
+                )}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
       <RequestsToolbar
         filters={filters}
         onFiltersChange={handleFiltersChange}
@@ -112,6 +202,7 @@ export function RequestListBoard({
           <span className="flex-1">Request</span>
           <span>Status · Priority · Category</span>
           {showAssigneeFilter && <span className="hidden w-40 lg:block">Assignee</span>}
+          {showAssigneeFilter && <span className="hidden w-28 md:block" aria-hidden="true" />}
         </div>
 
         {isLoading && <SkeletonRows count={6} showAssignee={showAssigneeFilter} />}
@@ -176,12 +267,22 @@ export function RequestListBoard({
                 const assigneeName = request.assigned_to
                   ? (adminNameById.get(request.assigned_to) ?? "Assigned")
                   : null;
+                const canAssignToMe =
+                  showAssigneeFilter && Boolean(user) && request.assigned_to !== user?.id;
+                const isAssigningThisRow =
+                  quickUpdateMutation.isPending &&
+                  quickUpdateMutation.variables?.requestId === request.id;
+
                 return (
                   <RequestRow
                     key={request.id}
                     request={request}
                     assigneeName={assigneeName}
                     showAssignee={showAssigneeFilter}
+                    onAssignToMe={
+                      canAssignToMe ? () => void handleAssignToMe(request.id) : undefined
+                    }
+                    assigning={isAssigningThisRow}
                   />
                 );
               })}

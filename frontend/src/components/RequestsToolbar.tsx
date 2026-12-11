@@ -99,7 +99,8 @@ export function RequestsToolbar({
   const set = <K extends keyof RequestFiltersState>(key: K, value: RequestFiltersState[K]) =>
     onFiltersChange({ ...filters, [key]: value });
 
-  const assigneeLabel = (id: string) => admins.find((a) => a.id === id)?.full_name ?? id;
+  const assigneeLabel = (id: string) =>
+    id === "__unassigned__" ? "Unassigned" : (admins.find((a) => a.id === id)?.full_name ?? id);
 
   const chips: Array<{ key: FilterKey; label: string }> = [];
   if (filters.status !== "") {
@@ -159,6 +160,7 @@ export function RequestsToolbar({
       {showAssigneeFilter && (
         <Select label="Assignee" value={filters.assignedTo} onChange={(v) => set("assignedTo", v)}>
           <option value="">All assignees</option>
+          <option value="__unassigned__">Unassigned</option>
           {admins.map((admin) => (
             <option key={admin.id} value={admin.id}>
               {admin.full_name}

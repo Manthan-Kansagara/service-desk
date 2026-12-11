@@ -15,7 +15,11 @@ function buildRequestsQuery(params: ListRequestsParams): string {
   if (params.status) search.set("status", params.status);
   if (params.priority) search.set("priority", params.priority);
   if (params.category) search.set("category", params.category);
-  if (params.assigned_to) search.set("assigned_to", params.assigned_to);
+  if (params.unassigned) {
+    search.set("unassigned", "true");
+  } else if (params.assigned_to) {
+    search.set("assigned_to", params.assigned_to);
+  }
   if (params.q && params.q.trim()) search.set("q", params.q.trim());
   if (params.sort) search.set("sort", params.sort);
   if (params.limit !== undefined) search.set("limit", String(params.limit));

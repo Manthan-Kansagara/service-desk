@@ -81,6 +81,23 @@ export function useUpdateRequestMutation(requestId: string) {
   });
 }
 
+export function useQuickUpdateRequestMutation() {
+  const { token, logout } = useAuth();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ requestId, payload }: { requestId: string; payload: RequestUpdateInput }) =>
+      updateRequest(token!, requestId, payload, logout),
+    onSuccess: (_data, variables) => {
+      void queryClient.invalidateQueries({ queryKey: ["requests"] });
+      void queryClient.invalidateQueries({ queryKey: ["request", variables.requestId] });
+      void queryClient.invalidateQueries({
+        queryKey: ["request-activity", variables.requestId],
+      });
+    },
+  });
+}
+
 export function useAddCommentMutation(requestId: string) {
   const { token, logout } = useAuth();
   const queryClient = useQueryClient();

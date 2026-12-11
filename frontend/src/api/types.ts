@@ -80,6 +80,7 @@ export interface ListRequestsParams {
   priority?: RequestPriority | "";
   category?: RequestCategory | "";
   assigned_to?: string;
+  unassigned?: boolean;
   q?: string;
   sort?: RequestSort;
   limit?: number;

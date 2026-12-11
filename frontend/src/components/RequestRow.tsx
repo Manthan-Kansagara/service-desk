@@ -1,7 +1,14 @@
 import { Link } from "react-router-dom";
 
 import type { ServiceRequest } from "../api/types";
-import { PRIORITY_BAR, cx, formatDateTime, relativeTime, shortId } from "../lib/requestOptions";
+import {
+  PRIORITY_BAR,
+  cx,
+  focusRing,
+  formatDateTime,
+  relativeTime,
+  shortId,
+} from "../lib/requestOptions";
 import { Avatar } from "./Avatar";
 import { CategoryTag, PriorityBadge, StatusBadge } from "./StatusBadges";
 
@@ -9,6 +16,8 @@ export interface RequestRowProps {
   request: ServiceRequest;
   assigneeName?: string | null;
   showAssignee?: boolean;
+  onAssignToMe?: () => void;
+  assigning?: boolean;
   now?: number;
 }
 
@@ -16,12 +25,14 @@ export function RequestRow({
   request,
   assigneeName = null,
   showAssignee = false,
+  onAssignToMe,
+  assigning = false,
   now,
 }: RequestRowProps) {
   const fullTimestamp = formatDateTime(request.created_at);
 
   return (
-    <li className="relative">
+    <li className="relative flex flex-col transition-colors hover:bg-slate-50 md:flex-row md:items-center">
       <span
         aria-hidden="true"
         className={cx(
@@ -31,7 +42,7 @@ export function RequestRow({
       />
       <Link
         to={`/requests/${request.id}`}
-        className="group flex flex-col gap-3 py-4 pl-5 pr-4 outline-none transition-colors hover:bg-slate-50 focus-visible:bg-indigo-50/40 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-600 sm:pr-5 md:flex-row md:items-center md:gap-6"
+        className="group flex min-w-0 flex-1 flex-col gap-3 py-4 pl-5 pr-4 outline-none focus-visible:bg-indigo-50/40 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-600 sm:pr-5 md:flex-row md:items-center md:gap-6"
       >
         <div className="min-w-0 flex-1">
           <h3 className="truncate text-sm font-medium text-slate-900 group-hover:text-indigo-700">
@@ -81,6 +92,24 @@ export function RequestRow({
           </div>
         )}
       </Link>
+
+      {onAssignToMe ? (
+        <div className="shrink-0 pb-3 pl-5 pr-4 md:flex md:w-28 md:justify-end md:py-0 md:pl-0 md:pr-5">
+          <button
+            type="button"
+            onClick={onAssignToMe}
+            disabled={assigning}
+            className={cx(
+              "inline-flex h-8 items-center rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-700 shadow-sm transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60",
+              focusRing,
+            )}
+          >
+            {assigning ? "Assigning..." : "Assign to me"}
+          </button>
+        </div>
+      ) : (
+        showAssignee && <div className="hidden w-28 shrink-0 md:block" aria-hidden="true" />
+      )}
     </li>
   );
 }

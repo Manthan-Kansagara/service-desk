@@ -89,6 +89,7 @@ def list_requests(
     priority: RequestPriority | None = None,
     category: RequestCategory | None = None,
     assigned_to: uuid.UUID | None = None,
+    unassigned: bool = False,
     q: str | None = None,
     sort: RequestSort = RequestSort.CREATED_AT_DESC,
     limit: int = 20,
@@ -104,7 +105,9 @@ def list_requests(
         filters.append(ServiceRequest.priority == priority.value)
     if category is not None:
         filters.append(ServiceRequest.category == category.value)
-    if assigned_to is not None:
+    if unassigned:
+        filters.append(ServiceRequest.assigned_to.is_(None))
+    elif assigned_to is not None:
         filters.append(ServiceRequest.assigned_to == assigned_to)
     if q is not None and q.strip():
         pattern = f"%{_escape_like(q.strip())}%"

@@ -488,3 +488,20 @@ def test_list_requests_filters_search_and_sort(
     assert by_priority.status_code == 200
     items = by_priority.json()["items"]
     assert [item["id"] for item in items] == [t2["id"], t1["id"]]
+
+    # Filter unassigned=true returns only unassigned tickets, scoped by role
+    unassigned_admin = client.get(
+        "/api/v1/requests?unassigned=true",
+        headers=admin_auth_headers,
+    )
+    assert unassigned_admin.status_code == 200
+    assert unassigned_admin.json()["total"] == 1
+    assert unassigned_admin.json()["items"][0]["id"] == t1["id"]
+
+    # second_user owns only t2 (assigned), so unassigned=true returns 0 for them
+    unassigned_second_user = client.get(
+        "/api/v1/requests?unassigned=true",
+        headers=second_user_auth_headers,
+    )
+    assert unassigned_second_user.status_code == 200
+    assert unassigned_second_user.json()["total"] == 0

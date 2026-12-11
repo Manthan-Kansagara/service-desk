@@ -287,6 +287,7 @@ export function RequestDetailPage() {
               request={req}
               editable={isAdmin}
               admins={admins}
+              currentUserId={user?.id}
               updating={updateRequestMutation.isPending}
               error={updateError}
               onUpdate={(patch) => void handleAdminUpdate(patch)}
