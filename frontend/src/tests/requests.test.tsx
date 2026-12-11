@@ -199,7 +199,10 @@ describe("Frontend request workflows", () => {
 
     await user.type(screen.getByLabelText(/title/i), "Hi");
     await user.click(screen.getByRole("button", { name: /submit request/i }));
-    expect(screen.getByRole("alert")).toHaveTextContent(/between 3 and 120 characters/i);
+    const alerts = screen.getAllByRole("alert");
+    expect(alerts).toHaveLength(2);
+    expect(alerts[0]).toHaveTextContent(/between 3 and 120 characters/i);
+    expect(alerts[1]).toHaveTextContent(/between 1 and 5000 characters/i);
 
     await user.clear(screen.getByLabelText(/title/i));
     await user.type(screen.getByLabelText(/title/i), "Laptop battery drains fast");
@@ -396,11 +399,23 @@ describe("Frontend request workflows", () => {
     await user.type(screen.getByLabelText(/description/i), "Drops every 10 minutes.");
     await user.click(screen.getByRole("button", { name: /suggest category & summary/i }));
 
-    expect(await screen.findByLabelText(/ai summary/i)).toHaveValue(
+    expect(await screen.findByText("Suggestions ready")).toBeInTheDocument();
+    expect(
+      screen.getByText("VPN tunnel drops every 10 minutes on home Wi-Fi."),
+    ).toBeInTheDocument();
+
+    // Form fields remain unchanged until the user explicitly clicks Apply or Apply all.
+    expect(screen.getByLabelText(/category/i)).toHaveValue("software");
+    expect(screen.getByRole("radio", { name: "Medium" })).toBeChecked();
+    expect(screen.getByLabelText(/description/i)).toHaveValue("Drops every 10 minutes.");
+    expect(createCalls).toBe(0);
+
+    await user.click(screen.getByRole("button", { name: /apply all suggestions/i }));
+    expect(screen.getByLabelText(/category/i)).toHaveValue("network");
+    expect(screen.getByRole("radio", { name: "Urgent" })).toBeChecked();
+    expect(screen.getByLabelText(/description/i)).toHaveValue(
       "VPN tunnel drops every 10 minutes on home Wi-Fi.",
     );
-    expect(screen.getByLabelText(/category/i)).toHaveValue("network");
-    expect(screen.getByLabelText(/priority/i)).toHaveValue("urgent");
     expect(createCalls).toBe(0);
   });
 

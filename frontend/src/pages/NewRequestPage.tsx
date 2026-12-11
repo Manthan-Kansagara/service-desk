@@ -2,10 +2,206 @@ import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
 import { ApiError } from "../api/client";
-import type { RequestCategory, RequestPriority } from "../api/types";
+import type { AISuggestResponse, RequestCategory, RequestPriority } from "../api/types";
 import { useToast } from "../components/ToastProvider";
+import {
+  AlertIcon,
+  CheckIcon,
+  ChevronDownIcon,
+  LoaderIcon,
+  RefreshIcon,
+  SparklesIcon,
+} from "../components/icons";
 import { useAISuggestMutation, useCreateRequestMutation } from "../hooks/useRequests";
-import { CATEGORY_OPTIONS, PRIORITY_OPTIONS } from "../lib/requestOptions";
+import {
+  CATEGORY_LABEL,
+  CATEGORY_OPTIONS,
+  PRIORITY_LABEL,
+  PRIORITY_OPTIONS,
+  cx,
+  focusRing,
+} from "../lib/requestOptions";
+
+type AiPanelState = "idle" | "loading" | "success" | "unavailable";
+type SuggestionField = "category" | "priority" | "summary" | "all";
+
+interface FieldErrors {
+  title?: string;
+  description?: string;
+}
+
+const inputBase =
+  "block w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 transition-colors hover:border-slate-400 focus:border-indigo-600 focus:outline-none focus:ring-4 focus:ring-indigo-600/15";
+
+function SuggestionRow({
+  label,
+  value,
+  onApply,
+}: {
+  label: string;
+  value: string;
+  onApply: () => void;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+      <div className="min-w-0">
+        <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">{label}</p>
+        <p className="mt-1 truncate text-sm font-semibold text-slate-900">{value}</p>
+      </div>
+      <button
+        type="button"
+        onClick={onApply}
+        className={cx(
+          "shrink-0 rounded text-xs font-semibold text-indigo-700 underline underline-offset-4 hover:text-indigo-950",
+          focusRing,
+        )}
+      >
+        Apply
+      </button>
+    </div>
+  );
+}
+
+function AiAssistPanel({
+  aiState,
+  suggestion,
+  notice,
+  appliedNote,
+  onSuggest,
+  onApply,
+}: {
+  aiState: AiPanelState;
+  suggestion: AISuggestResponse | null;
+  notice: string | null;
+  appliedNote: string | null;
+  onSuggest: () => void;
+  onApply: (field: SuggestionField) => void;
+}) {
+  return (
+    <aside
+      aria-live="polite"
+      className="min-h-[380px] rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6"
+    >
+      <div className="flex items-start gap-3">
+        <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
+          <SparklesIcon size={20} />
+        </div>
+        <div>
+          <h2 className="text-base font-semibold text-slate-950">AI assist</h2>
+          <p className="mt-1 text-sm leading-5 text-slate-600">
+            Turn a rough description into a clearer request in seconds.
+          </p>
+        </div>
+      </div>
+
+      {notice && (
+        <div
+          role="status"
+          className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900"
+        >
+          {notice}
+        </div>
+      )}
+
+      {aiState === "idle" && (
+        <div className="flex min-h-[250px] flex-col items-center justify-center pt-4 text-center">
+          <div className="flex size-12 items-center justify-center rounded-2xl bg-slate-50 text-indigo-600 shadow-sm ring-1 ring-indigo-100">
+            <SparklesIcon size={20} />
+          </div>
+          <p className="mt-4 text-sm font-semibold text-slate-900">Get a head start</p>
+          <p className="mt-1 max-w-[250px] text-xs leading-5 text-slate-500">
+            We&apos;ll suggest a category, priority, and short summary from your description.
+          </p>
+          <button
+            type="button"
+            onClick={onSuggest}
+            className={cx(
+              "mt-5 inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 text-sm font-medium text-slate-800 shadow-sm transition-colors hover:bg-slate-50",
+              focusRing,
+            )}
+          >
+            Suggest category &amp; summary
+          </button>
+        </div>
+      )}
+
+      {aiState === "loading" && (
+        <div
+          className="mt-6 space-y-4 rounded-xl border border-slate-200 bg-white p-4"
+          aria-label="AI suggestions loading"
+          aria-busy="true"
+        >
+          <div className="h-3 w-24 animate-pulse rounded bg-slate-200" />
+          <div className="h-5 w-4/5 animate-pulse rounded bg-slate-200" />
+          <div className="h-3 w-32 animate-pulse rounded bg-slate-200" />
+          <div className="h-5 w-full animate-pulse rounded bg-slate-200" />
+          <div className="h-9 w-full animate-pulse rounded bg-slate-200" />
+        </div>
+      )}
+
+      {aiState === "success" && suggestion && (
+        <div className="mt-6 rounded-xl border border-emerald-200 bg-white p-4">
+          <div className="flex items-center gap-2 text-sm font-semibold text-emerald-800">
+            <CheckIcon size={16} strokeWidth={2.2} />
+            Suggestions ready
+          </div>
+          <div className="mt-4 divide-y divide-slate-100">
+            <SuggestionRow
+              label="Category"
+              value={CATEGORY_LABEL[suggestion.category]}
+              onApply={() => onApply("category")}
+            />
+            <SuggestionRow
+              label="Priority"
+              value={PRIORITY_LABEL[suggestion.priority]}
+              onApply={() => onApply("priority")}
+            />
+            <SuggestionRow
+              label="Summary"
+              value={suggestion.summary}
+              onApply={() => onApply("summary")}
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() => onApply("all")}
+            className={cx(
+              "mt-4 inline-flex h-10 w-full items-center justify-center rounded-lg bg-slate-900 px-4 text-sm font-semibold text-white transition-colors hover:bg-slate-800",
+              focusRing,
+            )}
+          >
+            Apply all suggestions
+          </button>
+          {appliedNote && (
+            <p className="mt-2.5 text-center text-xs font-medium text-emerald-700">{appliedNote}</p>
+          )}
+        </div>
+      )}
+
+      {aiState === "unavailable" && (
+        <div className="flex min-h-[250px] flex-col items-center justify-center pt-4 text-center">
+          <div className="flex size-12 items-center justify-center rounded-2xl bg-amber-50 text-amber-700">
+            <AlertIcon size={20} />
+          </div>
+          <p className="mt-4 text-sm font-semibold text-slate-900">
+            Suggestion unavailable, please fill in manually
+          </p>
+          <button
+            type="button"
+            onClick={onSuggest}
+            className={cx(
+              "mt-5 inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 text-sm font-medium text-slate-800 shadow-sm transition-colors hover:bg-slate-50",
+              focusRing,
+            )}
+          >
+            <RefreshIcon size={14} />
+            Retry
+          </button>
+        </div>
+      )}
+    </aside>
+  );
+}
 
 export function NewRequestPage() {
   const navigate = useNavigate();
@@ -17,13 +213,17 @@ export function NewRequestPage() {
   const [description, setDescription] = useState("");
   const [category, setCategory] = useState<RequestCategory>("software");
   const [priority, setPriority] = useState<RequestPriority>("medium");
-  const [suggestedSummary, setSuggestedSummary] = useState("");
+  const [suggestion, setSuggestion] = useState<AISuggestResponse | null>(null);
+  const [aiState, setAiState] = useState<AiPanelState>("idle");
   const [aiNotice, setAiNotice] = useState<string | null>(null);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [appliedNote, setAppliedNote] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   const handleSuggest = async () => {
-    setErrorMessage(null);
+    setSubmitError(null);
     setAiNotice(null);
+    setAppliedNote(null);
 
     const trimmedTitle = title.trim();
     const trimmedDescription = description.trim();
@@ -32,39 +232,59 @@ export function NewRequestPage() {
       return;
     }
 
+    setAiState("loading");
     try {
-      const suggestion = await aiSuggestMutation.mutateAsync({
+      const result = await aiSuggestMutation.mutateAsync({
         title: trimmedTitle,
         description: trimmedDescription,
       });
-      setCategory(suggestion.category);
-      setPriority(suggestion.priority);
-      setSuggestedSummary(suggestion.summary);
-      setAiNotice("AI suggestions applied below. Review or edit anything before submitting.");
+      setSuggestion(result);
+      setAiState("success");
     } catch (err) {
+      setSuggestion(null);
+      setAiState("unavailable");
       if (err instanceof ApiError && err.status === 429) {
         setAiNotice(err.message);
-      } else {
-        setAiNotice("Suggestion unavailable, please fill in manually");
       }
     }
   };
 
+  const handleApplySuggestion = (field: SuggestionField) => {
+    if (!suggestion) return;
+    if (field === "category" || field === "all") {
+      setCategory(suggestion.category);
+    }
+    if (field === "priority" || field === "all") {
+      setPriority(suggestion.priority);
+    }
+    if (field === "summary" || field === "all") {
+      setDescription(suggestion.summary);
+      setFieldErrors((prev) => ({ ...prev, description: undefined }));
+    }
+    setAppliedNote(
+      field === "all"
+        ? "All suggestions applied. Review or edit anything before submitting."
+        : "Applied to form. Review or edit anything before submitting.",
+    );
+  };
+
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setErrorMessage(null);
+    setSubmitError(null);
 
     const trimmedTitle = title.trim();
     const trimmedDescription = description.trim();
+    const nextErrors: FieldErrors = {};
 
     if (trimmedTitle.length < 3 || trimmedTitle.length > 120) {
-      setErrorMessage("Title must be between 3 and 120 characters.");
-      return;
+      nextErrors.title = "Title must be between 3 and 120 characters.";
     }
     if (!trimmedDescription || trimmedDescription.length > 5000) {
-      setErrorMessage("Description must be between 1 and 5000 characters.");
-      return;
+      nextErrors.description = "Description must be between 1 and 5000 characters.";
     }
+
+    setFieldErrors(nextErrors);
+    if (Object.keys(nextErrors).length > 0) return;
 
     try {
       const created = await createMutation.mutateAsync({
@@ -76,163 +296,240 @@ export function NewRequestPage() {
       showToast("success", "Request submitted.");
       navigate(`/requests/${created.id}`, { replace: true });
     } catch (err) {
-      if (err instanceof ApiError) {
-        setErrorMessage(err.message);
-      } else {
-        setErrorMessage("Failed to create request. Please try again.");
-      }
+      setSubmitError(
+        err instanceof ApiError ? err.message : "Failed to create request. Please try again.",
+      );
     }
   };
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
-      <div className="flex items-center justify-between">
+    <div className="flex min-w-0 flex-col gap-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">New Request</h1>
-          <p className="text-sm text-slate-600">
+          <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-indigo-600">
+            Workspace
+          </p>
+          <h1 className="text-balance text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">
+            New Request
+          </h1>
+          <p className="mt-1 text-sm text-slate-600">
             Describe your issue so our team can triage and resolve it.
           </p>
         </div>
         <Link
           to="/requests"
-          className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100"
+          className={cx(
+            "inline-flex h-9 items-center justify-center self-start rounded-lg border border-slate-300 bg-white px-3.5 text-sm font-medium text-slate-700 shadow-sm transition-colors hover:bg-slate-50 sm:self-auto",
+            focusRing,
+          )}
         >
           Cancel
         </Link>
       </div>
 
-      <form
-        onSubmit={handleSubmit}
-        className="space-y-4 rounded-xl border border-slate-200 bg-white p-6 shadow-sm"
-        noValidate
-      >
-        {errorMessage && (
-          <div
-            role="alert"
-            className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800"
-          >
-            {errorMessage}
-          </div>
-        )}
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(280px,0.75fr)]">
+        <form
+          onSubmit={(e) => void handleSubmit(e)}
+          className="flex flex-col gap-5 rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6"
+          noValidate
+        >
+          {submitError && (
+            <div
+              role="alert"
+              className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800"
+            >
+              {submitError}
+            </div>
+          )}
 
-        <div>
-          <label htmlFor="request-title" className="block text-sm font-medium text-slate-700">
-            Title
-          </label>
-          <input
-            id="request-title"
-            type="text"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            maxLength={120}
-            placeholder="e.g., VPN disconnects every 10 minutes"
-            className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-900 focus:outline-none"
-            required
-          />
-        </div>
-
-        <div>
-          <label htmlFor="request-description" className="block text-sm font-medium text-slate-700">
-            Description
-          </label>
-          <textarea
-            id="request-description"
-            rows={5}
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            maxLength={5000}
-            placeholder="Include steps to reproduce, device details, or error messages..."
-            className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-900 focus:outline-none"
-            required
-          />
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3">
-          <div className="text-xs text-slate-600">
-            Optional AI helper suggests category, priority, and a short summary.
-          </div>
-          <button
-            type="button"
-            disabled={aiSuggestMutation.isPending}
-            onClick={() => void handleSuggest()}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-800 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {aiSuggestMutation.isPending ? "Suggesting..." : "Suggest category & summary"}
-          </button>
-        </div>
-
-        {aiNotice && (
-          <div
-            role="status"
-            className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700"
-          >
-            {aiNotice}
-          </div>
-        )}
-
-        {suggestedSummary && (
           <div>
-            <label htmlFor="ai-summary" className="block text-sm font-medium text-slate-700">
-              AI Summary (editable preview)
-            </label>
+            <div className="mb-2 flex items-center justify-between gap-4">
+              <label htmlFor="request-title" className="text-sm font-semibold text-slate-800">
+                Title
+              </label>
+              <span className="text-xs tabular-nums text-slate-400">{title.length} / 120</span>
+            </div>
             <input
-              id="ai-summary"
+              id="request-title"
+              name="title"
               type="text"
-              value={suggestedSummary}
-              onChange={(e) => setSuggestedSummary(e.target.value)}
-              className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-900 focus:outline-none"
+              value={title}
+              onChange={(e) => {
+                setTitle(e.target.value);
+                if (fieldErrors.title) setFieldErrors((prev) => ({ ...prev, title: undefined }));
+              }}
+              maxLength={120}
+              placeholder="e.g., VPN disconnects every 10 minutes"
+              aria-describedby={fieldErrors.title ? "request-title-error" : undefined}
+              aria-invalid={Boolean(fieldErrors.title)}
+              className={cx(
+                inputBase,
+                "h-10",
+                fieldErrors.title && "border-red-400 focus:border-red-500 focus:ring-red-500/15",
+              )}
+              required
             />
-          </div>
-        )}
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <label htmlFor="request-category" className="block text-sm font-medium text-slate-700">
-              Category
-            </label>
-            <select
-              id="request-category"
-              value={category}
-              onChange={(e) => setCategory(e.target.value as RequestCategory)}
-              className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-slate-900 focus:outline-none"
-            >
-              {CATEGORY_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
+            {fieldErrors.title && (
+              <p id="request-title-error" role="alert" className="mt-1.5 text-xs text-red-700">
+                {fieldErrors.title}
+              </p>
+            )}
           </div>
 
           <div>
-            <label htmlFor="request-priority" className="block text-sm font-medium text-slate-700">
-              Priority
-            </label>
-            <select
-              id="request-priority"
-              value={priority}
-              onChange={(e) => setPriority(e.target.value as RequestPriority)}
-              className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-slate-900 focus:outline-none"
-            >
-              {PRIORITY_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
+            <div className="mb-2 flex items-center justify-between gap-4">
+              <label htmlFor="request-description" className="text-sm font-semibold text-slate-800">
+                Description
+              </label>
+              <span className="text-xs tabular-nums text-slate-400">
+                {description.length} / 5000
+              </span>
+            </div>
+            <textarea
+              id="request-description"
+              name="description"
+              rows={5}
+              value={description}
+              onChange={(e) => {
+                setDescription(e.target.value);
+                if (fieldErrors.description) {
+                  setFieldErrors((prev) => ({ ...prev, description: undefined }));
+                }
+              }}
+              maxLength={5000}
+              placeholder="Include steps to reproduce, device details, or error messages..."
+              aria-describedby={fieldErrors.description ? "request-description-error" : undefined}
+              aria-invalid={Boolean(fieldErrors.description)}
+              className={cx(
+                inputBase,
+                "min-h-[150px] resize-y py-2.5 leading-relaxed",
+                fieldErrors.description &&
+                  "border-red-400 focus:border-red-500 focus:ring-red-500/15",
+              )}
+              required
+            />
+            {fieldErrors.description && (
+              <p
+                id="request-description-error"
+                role="alert"
+                className="mt-1.5 text-xs text-red-700"
+              >
+                {fieldErrors.description}
+              </p>
+            )}
           </div>
-        </div>
 
-        <div className="flex justify-end pt-2">
-          <button
-            type="submit"
-            disabled={createMutation.isPending}
-            className="rounded-lg bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {createMutation.isPending ? "Submitting..." : "Submit Request"}
-          </button>
-        </div>
-      </form>
+          <div className="flex flex-col justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 sm:flex-row sm:items-center">
+            <div className="flex items-start gap-2 text-xs leading-5 text-slate-600">
+              <SparklesIcon size={16} className="mt-0.5 shrink-0 text-indigo-600" />
+              <span>Optional AI helper suggests category, priority, and a short summary.</span>
+            </div>
+            <button
+              type="button"
+              disabled={aiState === "loading"}
+              onClick={() => void handleSuggest()}
+              className={cx(
+                "inline-flex h-8 shrink-0 items-center justify-center rounded-lg border border-indigo-200 bg-white px-3 text-xs font-semibold text-indigo-700 transition-colors hover:bg-indigo-50 disabled:cursor-not-allowed disabled:opacity-60",
+                focusRing,
+              )}
+            >
+              {aiState === "loading" ? "Suggesting..." : "Suggest"}
+            </button>
+          </div>
+
+          <div className="grid gap-5 sm:grid-cols-2">
+            <div>
+              <label
+                htmlFor="request-category"
+                className="mb-2 block text-sm font-semibold text-slate-800"
+              >
+                Category
+              </label>
+              <div className="relative">
+                <select
+                  id="request-category"
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value as RequestCategory)}
+                  className={cx(inputBase, "h-10 appearance-none pr-8")}
+                >
+                  {CATEGORY_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDownIcon
+                  size={14}
+                  className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500"
+                />
+              </div>
+            </div>
+
+            <fieldset>
+              <legend className="mb-2 block text-sm font-semibold text-slate-800">Priority</legend>
+              <div
+                className="flex h-10 overflow-hidden rounded-lg border border-slate-300 bg-slate-50 p-1"
+                role="radiogroup"
+                aria-label="Priority"
+              >
+                {PRIORITY_OPTIONS.map((opt) => {
+                  const selected = priority === opt.value;
+                  return (
+                    <label
+                      key={opt.value}
+                      className={cx(
+                        "relative flex min-w-0 flex-1 cursor-pointer items-center justify-center rounded-md text-xs font-semibold transition-colors focus-within:ring-2 focus-within:ring-indigo-600",
+                        selected
+                          ? "bg-white text-indigo-800 shadow-sm"
+                          : "text-slate-600 hover:text-slate-900",
+                      )}
+                    >
+                      <input
+                        type="radio"
+                        name="priority"
+                        value={opt.value}
+                        checked={selected}
+                        onChange={() => setPriority(opt.value)}
+                        className="sr-only"
+                      />
+                      <span>{opt.label}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
+          </div>
+
+          <div className="flex justify-end pt-1">
+            <button
+              type="submit"
+              disabled={createMutation.isPending}
+              className={cx(
+                "inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto",
+                focusRing,
+              )}
+            >
+              {createMutation.isPending ? (
+                <>
+                  <LoaderIcon size={16} className="animate-spin" />
+                  Submitting...
+                </>
+              ) : (
+                "Submit Request"
+              )}
+            </button>
+          </div>
+        </form>
+
+        <AiAssistPanel
+          aiState={aiState}
+          suggestion={suggestion}
+          notice={aiNotice}
+          appliedNote={appliedNote}
+          onSuggest={() => void handleSuggest()}
+          onApply={handleApplySuggestion}
+        />
+      </div>
     </div>
   );
 }

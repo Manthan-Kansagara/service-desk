@@ -56,6 +56,12 @@ This document defines the visual tokens, layout structure, and component convent
 - **Auth Inputs & Toggle:** Tall `h-12` (`48px`) rounded-xl inputs (`border-slate-300 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15`), paired with a `"Show password"` / `"Hide password"` (`aria-pressed`) toggle and an inline eye icon.
 - **Primary Auth CTA & Links:** High-contrast dark submit button (`bg-slate-900 hover:bg-slate-800 text-white rounded-xl h-12 font-semibold`) and `indigo-700` underlined `<Link>` switches between `/login` and `/register`. Never include hardcoded or pre-filled demo credentials.
 
+## New Request & AI Assist Panel (`NewRequestPage`)
+
+- **Two-Column Workspace Grid:** Left form card (`lg:grid-cols-[minmax(0,1.35fr)_minmax(280px,0.75fr)]`) and right `AI assist` side card (`rounded-xl border border-slate-200 bg-white p-6 shadow-sm`).
+- **Form Controls & Validation:** Live character counters (`120` title, `5000` description), red error border + inline `role="alert"` message on validation error, and a segmented priority `role="radiogroup"` (`bg-slate-50 border border-slate-300 p-1 rounded-lg`) with white elevated active tab (`text-indigo-800 shadow-sm`).
+- **AI Assist States:** `idle` (CTA `"Suggest category & summary"`), `loading` (pulse skeleton), `success` (`border-emerald-200` card with individual `Apply` buttons + `"Apply all suggestions"` — fields never overwrite until clicked), and `unavailable` (`"Suggestion unavailable, please fill in manually"` + `"Retry"` button).
+
 ## Typography & Spacing
 
 - Font stack: Tailwind default sans-serif (`ui-sans-serif, system-ui, sans-serif`) with `antialiased`; monospace (`font-mono`) for request IDs (`#XXXXXX`).
