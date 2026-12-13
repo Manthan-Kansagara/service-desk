@@ -1,3 +1,5 @@
+import csv
+import io
 import uuid
 from typing import Any
 
@@ -15,6 +17,7 @@ from app.models.request import (
 )
 from app.models.user import User, UserRole
 from app.schemas.request import RequestCreate, RequestSort, RequestUpdate
+from app.services.sla_service import compute_due_at, compute_is_overdue, sql_active_overdue_filter
 
 # Allowed status state machine transitions per specification.
 ALLOWED_STATUS_TRANSITIONS: dict[RequestStatus, set[RequestStatus]] = {
@@ -81,8 +84,7 @@ def create_request(
     return service_request
 
 
-def list_requests(
-    db: Session,
+def _build_request_filters(
     *,
     current_user: User,
     status: RequestStatus | None = None,
@@ -90,12 +92,9 @@ def list_requests(
     category: RequestCategory | None = None,
     assigned_to: uuid.UUID | None = None,
     unassigned: bool = False,
+    overdue: bool = False,
     q: str | None = None,
-    sort: RequestSort = RequestSort.CREATED_AT_DESC,
-    limit: int = 20,
-    offset: int = 0,
-) -> tuple[list[ServiceRequest], int]:
-    """List requests visible to the caller with optional filters, search, and sorting."""
+) -> list[ColumnElement[bool]]:
     filters: list[ColumnElement[bool]] = []
     if current_user.role != UserRole.ADMIN.value:
         filters.append(ServiceRequest.created_by == current_user.id)
@@ -109,6 +108,8 @@ def list_requests(
         filters.append(ServiceRequest.assigned_to.is_(None))
     elif assigned_to is not None:
         filters.append(ServiceRequest.assigned_to == assigned_to)
+    if overdue:
+        filters.append(sql_active_overdue_filter())
     if q is not None and q.strip():
         pattern = f"%{_escape_like(q.strip())}%"
         filters.append(
@@ -117,6 +118,35 @@ def list_requests(
                 ServiceRequest.description.ilike(pattern, escape="\\"),
             )
         )
+    return filters
+
+
+def list_requests(
+    db: Session,
+    *,
+    current_user: User,
+    status: RequestStatus | None = None,
+    priority: RequestPriority | None = None,
+    category: RequestCategory | None = None,
+    assigned_to: uuid.UUID | None = None,
+    unassigned: bool = False,
+    overdue: bool = False,
+    q: str | None = None,
+    sort: RequestSort = RequestSort.CREATED_AT_DESC,
+    limit: int = 20,
+    offset: int = 0,
+) -> tuple[list[ServiceRequest], int]:
+    """List requests visible to the caller with optional filters, search, and sorting."""
+    filters = _build_request_filters(
+        current_user=current_user,
+        status=status,
+        priority=priority,
+        category=category,
+        assigned_to=assigned_to,
+        unassigned=unassigned,
+        overdue=overdue,
+        q=q,
+    )
 
     total = db.scalar(select(func.count()).select_from(ServiceRequest).where(*filters)) or 0
     items = list(
@@ -129,6 +159,78 @@ def list_requests(
         )
     )
     return items, int(total)
+
+
+def sanitize_csv_cell(value: str) -> str:
+    """Neutralize leading spreadsheet formula triggers (=, +, -, @, tab, CR)."""
+    if not value:
+        return value
+    if value.lstrip().startswith(("=", "+", "-", "@")) or value.startswith(("\t", "\r")):
+        return f"'{value}"
+    return value
+
+
+def export_requests_csv(
+    db: Session,
+    *,
+    current_user: User,
+    status: RequestStatus | None = None,
+    priority: RequestPriority | None = None,
+    category: RequestCategory | None = None,
+    assigned_to: uuid.UUID | None = None,
+    unassigned: bool = False,
+    overdue: bool = False,
+    q: str | None = None,
+    sort: RequestSort = RequestSort.CREATED_AT_DESC,
+    limit: int = 500,
+) -> str:
+    """Export filtered requests as formula-safe CSV (omitting internal notes and user emails)."""
+    items, _ = list_requests(
+        db,
+        current_user=current_user,
+        status=status,
+        priority=priority,
+        category=category,
+        assigned_to=assigned_to,
+        unassigned=unassigned,
+        overdue=overdue,
+        q=q,
+        sort=sort,
+        limit=min(max(limit, 1), 500),
+        offset=0,
+    )
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(
+        [
+            "id",
+            "title",
+            "category",
+            "priority",
+            "status",
+            "is_overdue",
+            "due_at",
+            "created_at",
+            "resolved_at",
+        ]
+    )
+    for req in items:
+        due_at = compute_due_at(req.priority, req.created_at)
+        is_overdue = compute_is_overdue(req.priority, req.status, req.created_at)
+        writer.writerow(
+            [
+                str(req.id),
+                sanitize_csv_cell(req.title),
+                req.category,
+                req.priority,
+                req.status,
+                str(is_overdue).lower(),
+                due_at.isoformat(),
+                req.created_at.isoformat(),
+                req.resolved_at.isoformat() if req.resolved_at is not None else "",
+            ]
+        )
+    return output.getvalue()
 
 
 def get_request_for_user(

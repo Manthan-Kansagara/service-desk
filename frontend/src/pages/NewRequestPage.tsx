@@ -2,7 +2,12 @@ import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
 import { ApiError } from "../api/client";
-import type { AISuggestResponse, RequestCategory, RequestPriority } from "../api/types";
+import type {
+  AISuggestResponse,
+  DeflectResponse,
+  RequestCategory,
+  RequestPriority,
+} from "../api/types";
 import { AmbientStars } from "../components/AmbientStars";
 import { useToast } from "../components/ToastProvider";
 import {
@@ -13,7 +18,11 @@ import {
   RefreshIcon,
   SparklesIcon,
 } from "../components/icons";
-import { useAISuggestMutation, useCreateRequestMutation } from "../hooks/useRequests";
+import {
+  useAISuggestMutation,
+  useCreateRequestMutation,
+  useDeflectMutation,
+} from "../hooks/useRequests";
 import {
   CATEGORY_LABEL,
   CATEGORY_OPTIONS,
@@ -222,6 +231,7 @@ export function NewRequestPage() {
   const { showToast } = useToast();
   const createMutation = useCreateRequestMutation();
   const aiSuggestMutation = useAISuggestMutation();
+  const deflectMutation = useDeflectMutation();
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -231,8 +241,33 @@ export function NewRequestPage() {
   const [aiState, setAiState] = useState<AiPanelState>("idle");
   const [aiNotice, setAiNotice] = useState<string | null>(null);
   const [appliedNote, setAppliedNote] = useState<string | null>(null);
+  const [deflection, setDeflection] = useState<DeflectResponse | null>(null);
+  const [deflectionLoading, setDeflectionLoading] = useState(false);
+  const [deflectionDismissed, setDeflectionDismissed] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
+
+  const handleCheckKnowledgeBase = async () => {
+    const trimmedTitle = title.trim();
+    const trimmedDescription = description.trim();
+    if (trimmedDescription.length < 3) {
+      setAiNotice("Enter at least 3 characters in the description to search the knowledge base.");
+      return;
+    }
+    setDeflectionDismissed(false);
+    setDeflectionLoading(true);
+    try {
+      const res = await deflectMutation.mutateAsync({
+        title: trimmedTitle,
+        description: trimmedDescription,
+      });
+      setDeflection(res);
+    } catch {
+      setDeflection(null);
+    } finally {
+      setDeflectionLoading(false);
+    }
+  };
 
   const handleSuggest = async () => {
     setSubmitError(null);
@@ -532,14 +567,95 @@ export function NewRequestPage() {
           </div>
         </form>
 
-        <AiAssistPanel
-          aiState={aiState}
-          suggestion={suggestion}
-          notice={aiNotice}
-          appliedNote={appliedNote}
-          onSuggest={() => void handleSuggest()}
-          onApply={handleApplySuggestion}
-        />
+        <div className="flex flex-col gap-5">
+          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                  Instant Knowledge Base Check
+                </h2>
+                <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                  See if our internal docs already solve this before opening a ticket.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={deflectionLoading}
+                onClick={() => void handleCheckKnowledgeBase()}
+                className={cx(
+                  "inline-flex h-8 items-center justify-center rounded-lg border border-slate-300 bg-white px-3 text-xs font-medium text-slate-800 shadow-sm transition-colors hover:bg-slate-50 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700",
+                  focusRing,
+                )}
+              >
+                {deflectionLoading ? "Searching KB..." : "Search KB for fix"}
+              </button>
+            </div>
+
+            {deflection && !deflectionDismissed && deflection.deflected && deflection.answer && (
+              <div className="mt-4 rounded-lg border border-indigo-200 bg-indigo-50/70 p-4 dark:border-indigo-800/70 dark:bg-indigo-950/40">
+                <p className="text-xs font-semibold uppercase tracking-wide text-indigo-700 dark:text-indigo-300">
+                  Suggested Solution
+                </p>
+                <p className="mt-1.5 text-sm leading-relaxed text-slate-800 dark:text-slate-100">
+                  {deflection.answer}
+                </p>
+                {deflection.citations.length > 0 && (
+                  <ul className="mt-2.5 space-y-1 text-xs text-slate-600 dark:text-slate-400">
+                    {deflection.citations.map((c, idx) => (
+                      <li key={idx}>
+                        <span className="font-medium text-slate-700 dark:text-slate-300">
+                          {c.document_title}
+                          {c.page_number !== null ? ` (p.${c.page_number})` : ""}
+                        </span>
+                        : {c.snippet}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      showToast("success", "Glad the knowledge base solved your issue!");
+                      navigate("/requests", { replace: true });
+                    }}
+                    className={cx(
+                      "inline-flex h-8 items-center rounded-lg bg-emerald-600 px-3 text-xs font-semibold text-white hover:bg-emerald-700",
+                      focusRing,
+                    )}
+                  >
+                    This solved my issue
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDeflectionDismissed(true)}
+                    className={cx(
+                      "inline-flex h-8 items-center rounded-lg border border-slate-300 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200",
+                      focusRing,
+                    )}
+                  >
+                    File ticket anyway
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {deflection && !deflection.deflected && deflection.rag_available && (
+              <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
+                No direct KB match found — please submit your request.
+              </p>
+            )}
+          </div>
+
+          <AiAssistPanel
+            aiState={aiState}
+            suggestion={suggestion}
+            notice={aiNotice}
+            appliedNote={appliedNote}
+            onSuggest={() => void handleSuggest()}
+            onApply={handleApplySuggestion}
+          />
+        </div>
       </div>
     </div>
   );

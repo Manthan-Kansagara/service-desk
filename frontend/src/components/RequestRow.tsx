@@ -10,7 +10,7 @@ import {
   shortId,
 } from "../lib/requestOptions";
 import { Avatar } from "./Avatar";
-import { CategoryTag, PriorityBadge, StatusBadge } from "./StatusBadges";
+import { CategoryTag, PriorityBadge, SlaBadge, StatusBadge } from "./StatusBadges";
 
 export interface RequestRowProps {
   request: ServiceRequest;
@@ -76,6 +76,12 @@ export function RequestRow({
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5 md:shrink-0 md:justify-end">
+          <SlaBadge
+            status={request.status}
+            dueAt={request.due_at}
+            isOverdue={request.is_overdue}
+            now={now}
+          />
           <StatusBadge status={request.status} />
           <PriorityBadge priority={request.priority} />
           <CategoryTag category={request.category} />
