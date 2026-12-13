@@ -1,10 +1,11 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user
+from app.api.deps import get_current_user, require_admin
+from app.core.config import Settings, get_settings
 from app.db.session import get_db
 from app.models.request import RequestCategory, RequestPriority, RequestStatus
 from app.models.user import User
@@ -13,6 +14,7 @@ from app.schemas.comment import CommentCreate, CommentResponse
 from app.schemas.common import PaginatedResponse
 from app.schemas.request import RequestCreate, RequestResponse, RequestSort, RequestUpdate
 from app.services import activity_service, comment_service, request_service
+from app.services.dashboard_cache import DashboardStatsCache
 
 router = APIRouter(prefix="/requests", tags=["requests"])
 
@@ -22,6 +24,7 @@ def create_request(
     payload: RequestCreate,
     db: Annotated[Session, Depends(get_db)],
     current_user: Annotated[User, Depends(get_current_user)],
+    settings: Annotated[Settings, Depends(get_settings)],
 ) -> RequestResponse:
     """Create a new service request."""
     created = request_service.create_request(
@@ -29,7 +32,8 @@ def create_request(
         payload=payload,
         current_user=current_user,
     )
-    return RequestResponse.model_validate(created)
+    DashboardStatsCache.from_settings(settings).invalidate()
+    return RequestResponse.from_model(created)
 
 
 @router.get("", response_model=PaginatedResponse[RequestResponse])
@@ -41,6 +45,7 @@ def list_requests(
     category: RequestCategory | None = None,
     assigned_to: uuid.UUID | None = None,
     unassigned: bool = False,
+    overdue: bool = False,
     q: str | None = Query(default=None, max_length=100),
     sort: RequestSort = RequestSort.CREATED_AT_DESC,
     limit: int = Query(default=20, ge=1, le=100),
@@ -55,16 +60,50 @@ def list_requests(
         category=category,
         assigned_to=assigned_to,
         unassigned=unassigned,
+        overdue=overdue,
         q=q,
         sort=sort,
         limit=limit,
         offset=offset,
     )
     return PaginatedResponse(
-        items=[RequestResponse.model_validate(item) for item in items],
+        items=[RequestResponse.from_model(item) for item in items],
         total=total,
         limit=limit,
         offset=offset,
+    )
+
+
+@router.get("/export")
+def export_requests(
+    db: Annotated[Session, Depends(get_db)],
+    admin_user: Annotated[User, Depends(require_admin)],
+    request_status: Annotated[RequestStatus | None, Query(alias="status")] = None,
+    priority: RequestPriority | None = None,
+    category: RequestCategory | None = None,
+    assigned_to: uuid.UUID | None = None,
+    unassigned: bool = False,
+    overdue: bool = False,
+    q: str | None = Query(default=None, max_length=100),
+    sort: RequestSort = RequestSort.CREATED_AT_DESC,
+) -> Response:
+    """Export filtered requests as formula-safe CSV for administrators."""
+    csv_body = request_service.export_requests_csv(
+        db,
+        current_user=admin_user,
+        status=request_status,
+        priority=priority,
+        category=category,
+        assigned_to=assigned_to,
+        unassigned=unassigned,
+        overdue=overdue,
+        q=q,
+        sort=sort,
+    )
+    return Response(
+        content=csv_body,
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="requests-export.csv"'},
     )
 
 
@@ -80,7 +119,7 @@ def get_request(
         request_id=request_id,
         current_user=current_user,
     )
-    return RequestResponse.model_validate(service_request)
+    return RequestResponse.from_model(service_request)
 
 
 @router.patch("/{request_id}", response_model=RequestResponse)
@@ -89,6 +128,7 @@ def update_request(
     payload: RequestUpdate,
     db: Annotated[Session, Depends(get_db)],
     current_user: Annotated[User, Depends(get_current_user)],
+    settings: Annotated[Settings, Depends(get_settings)],
 ) -> RequestResponse:
     """Update a service request (role-aware fields and status transitions)."""
     updated = request_service.update_request(
@@ -97,7 +137,8 @@ def update_request(
         payload=payload,
         current_user=current_user,
     )
-    return RequestResponse.model_validate(updated)
+    DashboardStatsCache.from_settings(settings).invalidate()
+    return RequestResponse.from_model(updated)
 
 
 @router.post(

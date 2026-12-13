@@ -40,3 +40,36 @@ class AISuggestResponse(BaseModel):
         if not cleaned:
             raise ValueError("Summary cannot be blank.")
         return cleaned[:240]
+
+
+class DeflectRequest(BaseModel):
+    """Draft request text sent to search shared knowledge docs for self-service deflection."""
+
+    title: str = Field(default="", max_length=120)
+    description: str = Field(min_length=3, max_length=5000)
+
+    @field_validator("description")
+    @classmethod
+    def validate_deflect_description(cls, value: str) -> str:
+        cleaned = value.strip()
+        if len(cleaned) < 3:
+            raise ValueError("Description must be at least 3 characters.")
+        return cleaned
+
+
+class DeflectionCitation(BaseModel):
+    """Single source snippet returned from P1 shared knowledge search."""
+
+    document_title: str
+    page_number: int | None = None
+    snippet: str
+    score: float
+
+
+class DeflectResponse(BaseModel):
+    """Self-service knowledge suggestion returned before filing a support ticket."""
+
+    deflected: bool
+    answer: str | None = None
+    citations: list[DeflectionCitation] = Field(default_factory=list)
+    rag_available: bool = True

@@ -4,7 +4,8 @@ from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from app.models.request import RequestCategory, RequestPriority, RequestStatus
+from app.models.request import RequestCategory, RequestPriority, RequestStatus, ServiceRequest
+from app.services.sla_service import compute_due_at, compute_is_overdue
 
 
 class RequestSort(StrEnum):
@@ -76,3 +77,24 @@ class RequestResponse(BaseModel):
     resolved_at: datetime | None
     created_at: datetime
     updated_at: datetime
+    due_at: datetime
+    is_overdue: bool
+
+    @classmethod
+    def from_model(cls, req: ServiceRequest) -> "RequestResponse":
+        """Build a serialized request including derived SLA due timestamp and overdue status."""
+        return cls(
+            id=req.id,
+            title=req.title,
+            description=req.description,
+            category=RequestCategory(req.category),
+            priority=RequestPriority(req.priority),
+            status=RequestStatus(req.status),
+            created_by=req.created_by,
+            assigned_to=req.assigned_to,
+            resolved_at=req.resolved_at,
+            created_at=req.created_at,
+            updated_at=req.updated_at,
+            due_at=compute_due_at(req.priority, req.created_at),
+            is_overdue=compute_is_overdue(req.priority, req.status, req.created_at),
+        )

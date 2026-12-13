@@ -59,6 +59,8 @@ export interface ServiceRequest {
   resolved_at: string | null;
   created_at: string;
   updated_at: string;
+  due_at?: string;
+  is_overdue?: boolean;
 }
 
 export interface RequestCreateInput {
@@ -81,6 +83,7 @@ export interface ListRequestsParams {
   category?: RequestCategory | "";
   assigned_to?: string;
   unassigned?: boolean;
+  overdue?: boolean;
   q?: string;
   sort?: RequestSort;
   limit?: number;
@@ -141,6 +144,8 @@ export interface DashboardStatsResponse {
   by_priority: Record<RequestPriority, number>;
   by_category: Record<RequestCategory, number>;
   avg_resolution_hours: number | null;
+  overdue_requests?: number;
+  sla_compliance_rate?: number;
   created_last_14_days: DailyRequestCount[];
 }
 
@@ -153,4 +158,23 @@ export interface AISuggestResponse {
   category: RequestCategory;
   priority: RequestPriority;
   summary: string;
+}
+
+export interface DeflectInput {
+  title: string;
+  description: string;
+}
+
+export interface DeflectionCitation {
+  document_title: string;
+  page_number: number | null;
+  snippet: string;
+  score: number;
+}
+
+export interface DeflectResponse {
+  deflected: boolean;
+  answer: string | null;
+  citations: DeflectionCitation[];
+  rag_available: boolean;
 }

@@ -18,4 +18,6 @@ class DashboardStatsResponse(BaseModel):
     by_priority: dict[str, int]
     by_category: dict[str, int]
     avg_resolution_hours: float | None
+    overdue_requests: int = 0
+    sla_compliance_rate: float = 100.0
     created_last_14_days: list[DailyRequestCount]

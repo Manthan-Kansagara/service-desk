@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import { ApiError } from "../api/client";
+import { exportRequestsCsv } from "../api/requests";
 import type { UserResponse } from "../api/types";
 import { useAuth } from "../hooks/useAuth";
 import { useQuickUpdateRequestMutation, useRequestsQuery } from "../hooks/useRequests";
@@ -17,7 +18,7 @@ import { PlusIcon, SearchIcon } from "./icons";
 
 const PAGE_SIZE = 10;
 
-type QueueTab = "all" | "unassigned" | "mine" | "urgent";
+type QueueTab = "all" | "unassigned" | "mine" | "urgent" | "overdue";
 
 const INITIAL_FILTERS: RequestFiltersState = {
   search: "",
@@ -41,27 +42,32 @@ export function RequestListBoard({
   admins = [],
   showAssigneeFilter = false,
 }: RequestListBoardProps) {
-  const { user } = useAuth();
+  const { token, user } = useAuth();
   const { showToast } = useToast();
   const quickUpdateMutation = useQuickUpdateRequestMutation();
   const [filters, setFilters] = useState<RequestFiltersState>(INITIAL_FILTERS);
+  const [overdueOnly, setOverdueOnly] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [offset, setOffset] = useState(0);
 
   const isUnassignedFilter = filters.assignedTo === "__unassigned__";
-  const { data, isLoading, isError, error, refetch } = useRequestsQuery({
+  const queryParams = {
     status: filters.status,
     priority: filters.priority,
     category: filters.category,
     assigned_to: isUnassignedFilter ? undefined : filters.assignedTo || undefined,
     unassigned: isUnassignedFilter ? true : undefined,
+    overdue: overdueOnly ? true : undefined,
     q: filters.search,
     sort: filters.sort,
     limit: PAGE_SIZE,
     offset,
-  });
+  };
+  const { data, isLoading, isError, error, refetch } = useRequestsQuery(queryParams);
 
   const handleFiltersChange = (next: RequestFiltersState) => {
     setFilters(next);
+    setOverdueOnly(false);
     setOffset(0);
   };
 
@@ -70,10 +76,12 @@ export function RequestListBoard({
       ...INITIAL_FILTERS,
       sort: prev.sort,
     }));
+    setOverdueOnly(false);
     setOffset(0);
   };
 
   const handleSelectQueueTab = (tab: QueueTab) => {
+    setOverdueOnly(tab === "overdue");
     setFilters((prev) => {
       const base = { ...INITIAL_FILTERS, sort: prev.sort };
       if (tab === "unassigned") {
@@ -90,6 +98,28 @@ export function RequestListBoard({
     setOffset(0);
   };
 
+  const handleExportCsv = async () => {
+    if (!token || exporting) return;
+    setExporting(true);
+    try {
+      const csvText = await exportRequestsCsv(token, queryParams);
+      const blob = new Blob([csvText], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "requests-export.csv";
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      showToast("success", "Exported filtered requests CSV.");
+    } catch {
+      showToast("error", "Could not export requests CSV.");
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const handleAssignToMe = async (requestId: string) => {
     if (!user) return;
     try {
@@ -104,6 +134,9 @@ export function RequestListBoard({
   };
 
   const activeQueueTab: QueueTab | null = (() => {
+    if (overdueOnly) {
+      return "overdue";
+    }
     if (filters.status !== "" || filters.category !== "") {
       return null;
     }
@@ -127,6 +160,7 @@ export function RequestListBoard({
     { id: "unassigned", label: "Unassigned" },
     { id: "mine", label: "Assigned to me" },
     { id: "urgent", label: "Urgent" },
+    { id: "overdue", label: "Overdue" },
   ];
 
   const adminNameById = new Map(admins.map((admin) => [admin.id, admin.full_name]));
@@ -134,6 +168,7 @@ export function RequestListBoard({
   const items = data?.items ?? [];
   const currentPage = Math.floor(offset / PAGE_SIZE) + 1;
   const isFiltered =
+    overdueOnly ||
     filters.search.trim() !== "" ||
     filters.status !== "" ||
     filters.priority !== "" ||
@@ -151,16 +186,31 @@ export function RequestListBoard({
             {subtitle}
           </p>
         </div>
-        <Link
-          to="/requests/new"
-          className={cx(
-            "inline-flex h-9 items-center justify-center gap-1.5 self-start rounded-lg bg-indigo-600 px-3.5 text-sm font-medium text-white shadow-sm transition-colors hover:bg-indigo-700 sm:self-auto",
-            focusRing,
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          {showAssigneeFilter && (
+            <button
+              type="button"
+              disabled={exporting}
+              onClick={() => void handleExportCsv()}
+              className={cx(
+                "inline-flex h-9 items-center justify-center rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 shadow-sm transition-colors hover:bg-slate-50 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800",
+                focusRing,
+              )}
+            >
+              {exporting ? "Exporting..." : "Export CSV"}
+            </button>
           )}
-        >
-          <PlusIcon size={16} strokeWidth={2} />
-          New Request
-        </Link>
+          <Link
+            to="/requests/new"
+            className={cx(
+              "inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 text-sm font-medium text-white shadow-sm transition-colors hover:bg-indigo-700",
+              focusRing,
+            )}
+          >
+            <PlusIcon size={16} strokeWidth={2} />
+            New Request
+          </Link>
+        </div>
       </div>
 
       {showAssigneeFilter && (

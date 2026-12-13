@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { suggestRequestFields } from "../api/ai";
+import { deflectRequestIssue, suggestRequestFields } from "../api/ai";
 import {
   addComment,
   createRequest,
@@ -13,6 +13,7 @@ import {
 import type {
   AISuggestInput,
   CommentCreateInput,
+  DeflectInput,
   ListRequestsParams,
   RequestCreateInput,
   RequestUpdateInput,
@@ -116,5 +117,13 @@ export function useAISuggestMutation() {
 
   return useMutation({
     mutationFn: (payload: AISuggestInput) => suggestRequestFields(token!, payload, logout),
+  });
+}
+
+export function useDeflectMutation() {
+  const { token, logout } = useAuth();
+
+  return useMutation({
+    mutationFn: (payload: DeflectInput) => deflectRequestIssue(token!, payload, logout),
   });
 }

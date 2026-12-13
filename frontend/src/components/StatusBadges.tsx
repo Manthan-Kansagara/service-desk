@@ -1,3 +1,5 @@
+import { useState } from "react";
+
 import type { RequestCategory, RequestPriority, RequestStatus } from "../api/types";
 import { CATEGORY_LABEL, PRIORITY_LABEL, STATUS_LABEL, cx } from "../lib/requestOptions";
 import { AppWindowIcon, KeyIcon, LaptopIcon, TagIcon, WifiIcon } from "./icons";
@@ -137,4 +139,43 @@ export function CategoryTag({
 
 export function CategoryBadge({ category }: { category: RequestCategory }) {
   return <CategoryTag category={category} />;
+}
+
+export function SlaBadge({
+  status,
+  dueAt,
+  isOverdue,
+  now,
+}: {
+  status: RequestStatus;
+  dueAt?: string;
+  isOverdue?: boolean;
+  now?: number;
+}) {
+  const [mountNow] = useState(() => Date.now());
+  const refNow = now ?? mountNow;
+
+  if (status === "resolved" || status === "closed" || (!dueAt && !isOverdue)) {
+    return null;
+  }
+
+  const overdueFlag = Boolean(isOverdue) || (dueAt ? new Date(dueAt).getTime() < refNow : false);
+  if (overdueFlag) {
+    return (
+      <span className="inline-flex items-center whitespace-nowrap rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-800 ring-1 ring-inset ring-red-300 dark:bg-red-950/70 dark:text-red-300 dark:ring-red-800/80">
+        Overdue
+      </span>
+    );
+  }
+
+  if (!dueAt) return null;
+  const remainingMs = Math.max(0, new Date(dueAt).getTime() - refNow);
+  const hours = Math.max(1, Math.ceil(remainingMs / (1000 * 60 * 60)));
+  const label = hours >= 24 ? `Due in ${Math.ceil(hours / 24)}d` : `Due in ${hours}h`;
+
+  return (
+    <span className="inline-flex items-center whitespace-nowrap rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700 ring-1 ring-inset ring-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700">
+      {label}
+    </span>
+  );
 }

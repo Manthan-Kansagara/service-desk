@@ -123,6 +123,23 @@ function DashboardContent({ stats }: { stats: DashboardStatsResponse }) {
         )}
       </dl>
 
+      {stats.sla_compliance_rate !== undefined && (
+        <dl className="grid grid-cols-1 gap-4 @lg:grid-cols-2">
+          <KpiCard
+            label="SLA compliance"
+            accent="bg-emerald-500"
+            value={`${stats.sla_compliance_rate.toFixed(1)}%`}
+            hint="Requests resolved or progressing within SLA window"
+          />
+          <KpiCard
+            label="Active overdue"
+            accent="bg-red-500"
+            value={stats.overdue_requests ?? 0}
+            hint="Open or in-progress requests past SLA deadline"
+          />
+        </dl>
+      )}
+
       <div className="grid grid-cols-1 gap-4 @3xl:grid-cols-3">
         <BreakdownCard title="By status" items={statusItems} total={total} />
         <BreakdownCard title="By priority" items={priorityItems} total={total} />

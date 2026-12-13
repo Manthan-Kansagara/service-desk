@@ -20,6 +20,7 @@ function buildRequestsQuery(params: ListRequestsParams): string {
   } else if (params.assigned_to) {
     search.set("assigned_to", params.assigned_to);
   }
+  if (params.overdue) search.set("overdue", "true");
   if (params.q && params.q.trim()) search.set("q", params.q.trim());
   if (params.sort) search.set("sort", params.sort);
   if (params.limit !== undefined) search.set("limit", String(params.limit));
@@ -111,4 +112,23 @@ export function listActivity(
     `/api/v1/requests/${requestId}/activity?limit=100`,
     { token, onUnauthorized },
   );
+}
+
+export async function exportRequestsCsv(
+  token: string,
+  params: ListRequestsParams,
+): Promise<string> {
+  const rawBaseUrl = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
+  const baseUrl = rawBaseUrl.replace(/\/$/, "");
+  const response = await fetch(`${baseUrl}/api/v1/requests/export${buildRequestsQuery(params)}`, {
+    method: "GET",
+    credentials: "include",
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+  if (!response.ok) {
+    throw new Error(`Export failed (${response.status})`);
+  }
+  return response.text();
 }

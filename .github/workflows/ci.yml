@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, phase2]
   pull_request:
-    branches: [main]
+    branches: [main, phase2]
 
 jobs:
   backend:
@@ -97,6 +97,12 @@ jobs:
 
       - name: Build frontend
         run: npm run build
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Run Playwright E2E tests
+        run: npm run test:e2e
 
   docker:
     runs-on: ubuntu-latest

@@ -37,6 +37,15 @@ class Settings(BaseSettings):
     refresh_rate_limit_max_requests: int = 60
     refresh_rate_limit_window_seconds: int = 60
     max_request_body_bytes: int = 65536
+    rag_base_url: str = ""
+    rag_service_token: str = ""
+    rag_timeout_seconds: float = 4.0
+    redis_url: str = ""
+    dashboard_cache_ttl_seconds: int = 30
+    langfuse_enabled: bool = False
+    langfuse_public_key: str = ""
+    langfuse_secret_key: str = ""
+    langfuse_host: str = "https://cloud.langfuse.com"
     cors_origins: str = "http://localhost:5173"
 
     @property

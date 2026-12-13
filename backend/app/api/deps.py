@@ -7,10 +7,12 @@ from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
 from app.core.errors import AppError
+from app.core.observability import build_tracing_recorder
 from app.core.security import decode_access_token
 from app.db.session import get_db
 from app.llm.base import LLMClient
 from app.llm.provider import OpenAICompatibleLLMClient
+from app.llm.traced import TracedLLMClient
 from app.models.user import User, UserRole
 from app.services.auth_service import get_user_by_id
 
@@ -84,9 +86,14 @@ def require_admin(
 
 
 def get_llm_client(settings: Annotated[Settings, Depends(get_settings)]) -> LLMClient:
-    """Build the configured LLMClient provider from settings."""
-    return OpenAICompatibleLLMClient(
+    """Build the configured LLMClient provider wrapped with optional Langfuse tracing."""
+    client = OpenAICompatibleLLMClient(
         base_url=settings.llm_base_url,
         api_key=settings.llm_api_key,
         model=settings.llm_model,
+    )
+    return TracedLLMClient(
+        client,
+        tracer=build_tracing_recorder(settings),
+        fallback_model_name=settings.llm_model,
     )
