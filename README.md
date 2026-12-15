@@ -11,7 +11,7 @@ Includes an optional AI triage helper (`POST /api/v1/ai/suggest`) with strict sc
 - **Web App (Vercel):** https://service-desk-xi.vercel.app
 - **API & Swagger Docs (Render):** https://service-desk-3k1a.onrender.com/docs
 
-> **Cold-start note:** The backend runs on Render's free tier and PostgreSQL runs on Neon's free tier. If the app has been idle for 15+ minutes, the first request can take ~30–60 seconds while the container wakes up.
+> **Cold-start note:** The backend runs on Render's free tier and PostgreSQL runs on Neon's free tier. If the app has been idle for 15+ minutes, the first request can take ~30–60 seconds while the container wakes up. Phase 2 upgrades (SLA timers, Redis rate limits & stats cache, RAG ticket deflection, CSV export, Playwright E2E) live on the `phase2` branch and run together live in the unified [AI Ops Copilot](https://github.com/Manthan-Kansagara/ai-ops-copilot) platform.
 
 ### Demo Login Credentials (Fake Seed Data)
 
